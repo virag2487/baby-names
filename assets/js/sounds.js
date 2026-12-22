@@ -173,7 +173,7 @@ const zooSound = (() => {
   document.addEventListener("click", (e) => { if (!e.target.closest(".mute")) startMusic(); });
   document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (!quiet) ctx.resume(); });
   addEventListener("pagehide", () => { if (music.timer) { stopMusic(); try { sessionStorage.setItem("carryOn", "1"); } catch { /* storage blocked */ } } });
-  addEventListener("pageshow", () => { try { if (sessionStorage.getItem("carryOn") && !quiet) startMusic(); } catch { /* storage blocked */ } });
+  addEventListener("pageshow", () => { try { if (sessionStorage.getItem("carryOn") && !quiet && !document.hidden) startMusic(); } catch { /* storage blocked */ } });
 
   const hush = () => { if (last) last.gain.setTargetAtTime(0, ctx.currentTime, 0.02); last = null; };
   let quiet = false;

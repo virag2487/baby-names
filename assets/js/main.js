@@ -231,7 +231,9 @@ const englishOf = (r) => [...new Set(r.letters.map(([, en]) => en.replace(/^(\w+
 function initLikely() {
   $$("[data-likely]").forEach((el) => {
     if (!LIKELY.length) { el.closest("section, .likely-box").hidden = true; return; }
-    el.innerHTML = LIKELY.map((r) => `<a class="likely" href="names.html#${r.id}"><span class="face">${characterSVG(r.animal)}</span><b>${r.name}</b><big>${lettersOf(r)}</big><span>${englishOf(r)}</span></a>`).join("");
+    // Links on the home page; just a reminder on the form, where a link would lose what's been typed.
+    const tag = el.closest(".likely-box") ? "div" : "a";
+    el.innerHTML = LIKELY.map((r) => `<${tag} class="likely"${tag === "a" ? ` href="names.html#${r.id}"` : ""}><span class="face">${characterSVG(r.animal)}</span><b>${r.name}</b><big>${lettersOf(r)}</big><span>${englishOf(r)}</span></${tag}>`).join("");
   });
 }
 
