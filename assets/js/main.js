@@ -84,8 +84,8 @@ function buildWorld() {
       ${actor("elephant", "--w:clamp(116px,15.500vw,226px);--x:clamp(62%,54% + 60px,68%);--y:clamp(56px,9vh,100px)")}
       ${actor("bunny", "--w:clamp(70px,8.500vw,122px);--x:84%;--y:clamp(12px,2.500vh,26px)", "only-wide")}
       ${actor("turtle", "--w:clamp(92px,11vw,156px);--x:3%;--y:clamp(4px,1.500vh,18px)")}
-      ${actor("butterfly", "--w:clamp(46px,5vw,72px);--x:24%;--y:clamp(230px,43vh,400px)", "only-wide")}
-      ${actor("bee", "--w:clamp(38px,4.200vw,60px);--x:71%;--y:clamp(210px,38vh,370px)", "only-wide")}`}
+      ${actor("butterfly", "--w:clamp(46px,5vw,72px);--x:24%;--y:clamp(230px,43vh,400px)", "flier")}
+      ${actor("bee", "--w:clamp(38px,4.200vw,60px);--x:71%;--y:clamp(210px,38vh,370px)", "flier")}`}
     <div class="tint"></div>
     <div class="fireflies">${scatter(14, (x, y, i) => `<i style="left:${x}%;top:${y}%;animation-delay:-${(i * 1.3) % 5}s"></i>`)}</div>`;
   document.body.prepend(world);

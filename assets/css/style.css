@@ -78,6 +78,20 @@ button { cursor: pointer; }
 @media (max-height: 699px) { .gate { display: none; } }
 .lamp { opacity: clamp(0, calc(var(--night) * 3 - 1.6), 1); }
 @media (max-width: 720px) { .only-wide { display: none; } }
+/* On phones the butterfly and bee go wherever there is room: open sky, then through the gate, then where the gate would be. */
+@media (max-width: 720px) {
+  .flier[data-key] { --w: 42px !important; --x: 27% !important; --y: 41vh !important; }
+  .flier[data-key="bee"] { --w: 36px !important; --x: 66% !important; --y: 38.500vh !important; }
+}
+@media (max-width: 720px) and (max-height: 819px) {
+  .flier[data-key] { --w: 38px !important; --x: calc(50% - 48px) !important; --y: calc(clamp(116px, 20.500vh, 215px) + 14px) !important; }
+  .flier[data-key="bee"] { --w: 32px !important; --x: calc(50% + 14px) !important; --y: calc(clamp(116px, 20.500vh, 215px) + 4px) !important; }
+}
+@media (max-width: 720px) and (max-height: 699px) {
+  .flier[data-key] { --w: 42px !important; --x: 30% !important; --y: 27vh !important; }
+  .flier[data-key="bee"] { --w: 36px !important; --x: 56% !important; --y: 25vh !important; }
+}
+@media (max-width: 720px) and (max-height: 619px) { .flier { display: none; } }
 @media (min-width: 721px) { .only-small { display: none; } }
 
 /* ---------------- page shell ---------------- */
@@ -108,6 +122,7 @@ button { cursor: pointer; }
   .nav.open ul { display: flex; }
   .nav li a { padding: 13px 18px; }
 }
+@media (max-width: 720px) and (max-height: 739px) { .music-tip { display: none; } } /* it would cover the days-to-go sign */
 @media (max-width: 359px) { .music-tip { display: none; } .nav { gap: 6px; padding-inline: 10px 8px; } .brand { gap: 5px; font-size: 1.05rem; } .brand img { width: 32px; height: 32px; } .nav-toggle { padding-inline: 12px; } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 10px 26px; border: 0; border-radius: 999px; background: var(--marigold); box-shadow: 0 5px 0 var(--marigold-deep), 0 12px 22px rgba(40, 30, 20, .16); font: 800 1.12rem/1.1 var(--font-display); text-decoration: none; transition: transform .12s, box-shadow .12s; }
