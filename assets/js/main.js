@@ -164,9 +164,12 @@ document.addEventListener("click", async (e) => {
   const heart = e.target.closest(".heart");
   if (!heart || heart.disabled) return;
   const set = mine.read(), key = keyOf(n), on = !set.has(key);
-  const paint = (isOn, count) => { n.hearts = count; heart.setAttribute("aria-pressed", isOn); $("span", heart).textContent = count; };
+  // A "boy or girl" name can be on screen twice, so update every copy.
+  const copies = $$(`.name[data-i="${row.dataset.i}"] .heart`);
+  const paint = (isOn, count) => { n.hearts = count; copies.forEach((h) => { h.setAttribute("aria-pressed", isOn); $("span", h).textContent = count; }); };
+  const lock = (busy) => copies.forEach((h) => { h.disabled = busy; });
   const before = n.hearts || 0;
-  heart.disabled = true;
+  lock(true);
   paint(on, Math.max(0, before + (on ? 1 : -1)));
   try {
     const r = await send({ action: "heart", name: n.name, for: n.for, on: on ? "1" : "0" });
@@ -175,7 +178,7 @@ document.addEventListener("click", async (e) => {
     mine.write(set);
     paint(on, r.hearts);
   } catch { paint(!on, before); }
-  heart.disabled = false;
+  lock(false);
 });
 
 function speak(name, btn) {
