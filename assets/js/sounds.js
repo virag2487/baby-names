@@ -137,10 +137,12 @@ const zooSound = (() => {
   }
 
   const MUSIC = 0.34; // well below the animals
+  let listener = null;
+  const changed = () => listener && listener();
   const music = { bus: null, timer: 0, step: 0, next: 0 };
   function context() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!ctx && Ctx) ctx = new Ctx();
+    if (!ctx && Ctx) { ctx = new Ctx(); ctx.onstatechange = changed; }
     return ctx;
   }
   function startMusic() {
@@ -160,6 +162,7 @@ const zooSound = (() => {
     };
     music.timer = setInterval(tick, 200);
     tick();
+    changed();
   }
   function stopMusic() {
     if (!music.timer) return;
@@ -169,11 +172,12 @@ const zooSound = (() => {
     music.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
     try { sessionStorage.setItem("tune", music.step - (music.step % 8)); } catch { /* storage blocked */ }
   }
-  // Browsers only allow music after a tap. The next page may carry on by itself, or wait for another tap.
-  document.addEventListener("click", (e) => { if (!e.target.closest(".mute")) startMusic(); });
+  // Browsers block music on a fresh page until a tap or key press, so try straight away and again on
+  // the first touch. iPhones don't report a "click" on empty parts of the page, hence touchend.
+  ["touchend", "click", "keydown"].forEach((type) => document.addEventListener(type, (e) => { if (!e.target.closest?.(".mute")) startMusic(); }, { passive: true }));
   document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (!quiet) ctx.resume(); });
-  addEventListener("pagehide", () => { if (music.timer) { stopMusic(); try { sessionStorage.setItem("carryOn", "1"); } catch { /* storage blocked */ } } });
-  addEventListener("pageshow", () => { try { if (sessionStorage.getItem("carryOn") && !quiet && !document.hidden) startMusic(); } catch { /* storage blocked */ } });
+  addEventListener("pagehide", stopMusic);
+  addEventListener("pageshow", () => { if (!document.hidden) startMusic(); });
 
   const hush = () => { if (last) last.gain.setTargetAtTime(0, ctx.currentTime, 0.02); last = null; };
   let quiet = false;
@@ -186,6 +190,10 @@ const zooSound = (() => {
     hush,
     // Turns the music down while a name is being said.
     lower(on) { if (music.timer) music.bus.gain.setTargetAtTime(on ? MUSIC * 0.15 : MUSIC, ctx.currentTime, 0.12); },
+    startMusic,
+    // Wanted, but the browser is still holding it back.
+    get waiting() { return !quiet && !!(window.AudioContext || window.webkitAudioContext) && !(music.timer && ctx.state === "running"); },
+    set onchange(fn) { listener = fn; },
     get quiet() { return quiet; },
     set quiet(on) {
       quiet = on;

@@ -95,9 +95,14 @@ button { cursor: pointer; }
 .brand { margin-right: auto; }
 .mute { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--cream); }
 .mute svg { width: 23px; height: 23px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.mute.waiting { background: var(--marigold); animation: beckon 1.6s ease-in-out infinite; }
+@keyframes beckon { 50% { transform: scale(1.12); } }
+.music-tip { position: absolute; right: 10px; top: calc(100% + 9px); padding: 5px 14px; border-radius: 999px; background: var(--ink); color: #fff; font: 700 1rem/1.4 var(--font-display); white-space: nowrap; pointer-events: none !important; }
+.nav.open .music-tip { display: none; }
 .nav-toggle { display: none; border: 0; background: var(--cream); border-radius: 999px; padding: 9px 16px; font-weight: 800; }
 @media (max-width: 720px) {
   .nav-toggle { display: block; order: 1; }
+  .music-tip { right: 62px; }
   .nav ul { display: none; position: absolute; top: calc(100% + 8px); right: 0; left: 0; flex-direction: column; background: var(--paper); border-radius: var(--radius); padding: 10px; box-shadow: 0 14px 34px rgba(40, 30, 20, .24); }
   .nav.open ul { display: flex; }
   .nav li a { padding: 13px 18px; }
@@ -279,7 +284,7 @@ dialog::backdrop { background: rgba(28, 20, 40, .55); }
 @media print { .world, .nav, .foot, .pass .btns, .pass-row .actor { display: none !important; } .card { box-shadow: none; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .stars i, .cloud, .canopy, .countdown, .fireflies i, .star.in > *, .bubble-say, dialog[open] { animation: none !important; }
+  .stars i, .cloud, .canopy, .countdown, .fireflies i, .star.in > *, .bubble-say, .mute, dialog[open] { animation: none !important; }
   .fireflies i { opacity: .8; }
   .btn, .pen { transition: none; }
 }

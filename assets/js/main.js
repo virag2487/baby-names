@@ -451,14 +451,24 @@ function initMute() {
   b.type = "button";
   b.className = "mute";
   b.setAttribute("aria-label", "Music and animal sounds");
+  const tip = document.createElement("span");
+  tip.className = "music-tip";
+  tip.textContent = "Tap for music";
   const draw = () => {
-    b.setAttribute("aria-pressed", !zooSound.quiet);
-    b.title = zooSound.quiet ? "Turn music and sounds on" : "Turn music and sounds off";
-    b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.500 v5 h3.500 L12 18.500 v-13 L7.500 9.500 Z ${zooSound.quiet ? "M16 9.500 l5 5 M21 9.500 l-5 5" : "M15.500 9 q2 3 0 6 M18.500 6.500 q4 5.500 0 11"}"/></svg>`;
+    const waiting = zooSound.waiting;
+    b.classList.toggle("waiting", waiting);
+    if (!waiting) tip.remove();
+    b.setAttribute("aria-pressed", !zooSound.quiet && !waiting);
+    b.title = waiting ? "Play the music" : zooSound.quiet ? "Turn music and sounds on" : "Turn music and sounds off";
+    b.innerHTML = waiting ? `<svg viewBox="0 0 24 24"><path d="M9 17.500 V6 L19 4 V15.500 M9 17.500 a2.700 2.300 0 1 1 -5.400 0 a2.700 2.300 0 1 1 5.400 0 M19 15.500 a2.700 2.300 0 1 1 -5.400 0 a2.700 2.300 0 1 1 5.400 0"/></svg>` : `<svg viewBox="0 0 24 24"><path d="M4 9.500 v5 h3.500 L12 18.500 v-13 L7.500 9.500 Z ${zooSound.quiet ? "M16 9.500 l5 5 M21 9.500 l-5 5" : "M15.500 9 q2 3 0 6 M18.500 6.500 q4 5.500 0 11"}"/></svg>`;
   };
-  b.addEventListener("click", () => { zooSound.quiet = !zooSound.quiet; draw(); });
+  // The first tap starts music the browser was holding back; after that it switches sound off and on.
+  b.addEventListener("click", () => { if (zooSound.waiting) zooSound.startMusic(); else zooSound.quiet = !zooSound.quiet; draw(); });
+  zooSound.onchange = draw;
   draw();
   $(".nav").append(b);
+  // Give the browser a moment to start by itself before mentioning it.
+  setTimeout(() => { if (zooSound.waiting) { $(".nav").append(tip); setTimeout(() => tip.remove(), 7000); } }, 1200);
 }
 
 // ---------------- start ----------------
