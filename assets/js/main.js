@@ -255,7 +255,7 @@ function initNames() {
 
   function draw() {
     summary.textContent = waiting() ||
-      (NAMES.length ? `${NAMES.length} ${NAMES.length === 1 ? "name" : "names"} so far. Tap an enclosure to wake it up.` : "It’s empty, and ready for your ideas.");
+      (NAMES.length ? `${NAMES.length} ${NAMES.length === 1 ? "name" : "names"} so far. Tap an animal to see who’s home.` : "Everyone’s asleep until a name arrives. Tap an animal to wake it up.");
     const q = search.value.trim().toLowerCase();
     if (q && state === "ready") {
       const hits = NAMES.filter((n) => fits(n, who) && (n.name + " " + n.meaning + " " + n.by).toLowerCase().includes(q)).sort(byHearts);
@@ -266,7 +266,8 @@ function initNames() {
     box.className = "pens";
     box.innerHTML = pens().map((r) => {
       const [sky, ground] = HABITATS[r.animal], count = inPen(r, who).length;
-      return `<button type="button" class="pen asleep" data-id="${r.id}" style="--sky:${sky};--ground:${ground}" aria-label="${r.name}, ${count} ${count === 1 ? "name" : "names"}">
+      // Awake once it has a name to look after.
+      return `<button type="button" class="pen${count ? "" : " asleep"}" data-id="${r.id}" style="--sky:${sky};--ground:${ground}" aria-label="${r.name}, ${count} ${count === 1 ? "name" : "names"}">
         <span class="resident">${characterSVG(r.animal)}<span class="zzz"><i>z</i><i>z</i><i>z</i></span></span>${FENCE}
         ${state === "ready" ? `<span class="count${count ? "" : " zero"}">${count}</span>` : ""}<span class="board"><b>${r.name}</b><span>${r.letters.map(([l]) => l).join("  ")}</span></span></button>`;
     }).join("");
