@@ -91,16 +91,19 @@ function buildWorld() {
   document.body.prepend(world);
 
   const root = document.documentElement;
-  const fixed = { day: 0, golden: 0.3, dusk: 0.42 }[kind];
+  const fixed = { golden: 0.3, dusk: 0.42 }[kind];
   if (fixed !== undefined) { root.style.setProperty("--night", fixed); return; }
 
-  // Home: day turns to night as you scroll down.
+  // Home turns from day to night as you scroll down. The names page only goes as far as sunset,
+  // so its headings stay easy to read.
+  const home = kind === "home", latest = home ? 1 : 0.3;
   let queued = false;
   const update = () => {
     queued = false;
     const h = innerHeight;
-    const n = (scrollY - h * 0.35) / (root.scrollHeight - h * 1.55);
-    night = Math.min(1, Math.max(0, n || 0));
+    const start = home ? 0.35 : 0.1, length = root.scrollHeight - h * (1.2 + start); // too short to scroll through, such as search results: stay in daylight
+    const n = home || length > h * 0.25 ? (scrollY - h * start) / length : 0;
+    night = latest * Math.min(1, Math.max(0, n || 0));
     root.style.setProperty("--night", night.toFixed(3));
     world.classList.toggle("dark", night > 0.5); // stars and fireflies only move once they can be seen
     syncSleep();
@@ -109,7 +112,7 @@ function buildWorld() {
   addEventListener("resize", update);
   new ResizeObserver(update).observe(document.body);
   update();
-  setInterval(() => { const e = $(".world .actor[data-key=elephant]"); if (night < 0.6 && !document.hidden) spray(e); }, 9000);
+  if (home) setInterval(() => { const e = $(".world .actor[data-key=elephant]"); if (night < 0.6 && !document.hidden) spray(e); }, 9000);
 }
 
 let night = 0;
