@@ -477,7 +477,8 @@ function initMute() {
     const t = tip.getBoundingClientRect(), text = document.createRange();
     const covers = [...document.querySelectorAll("h1, #countdown")].some((el) => {
       text.selectNodeContents(el);
-      return [...text.getClientRects()].some((r) => r.left < t.right && r.right > t.left && r.top + 3 < t.bottom && r.bottom > t.top);
+      // Letters start about 9px below the top of their line.
+      return [...text.getClientRects()].some((r) => r.left < t.right && r.right > t.left && r.top + 9 < t.bottom && r.bottom > t.top);
     });
     if (covers) tip.remove(); else setTimeout(() => tip.remove(), 7000);
   }, 1200);

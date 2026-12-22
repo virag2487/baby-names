@@ -230,6 +230,8 @@ dialog::backdrop { background: rgba(28, 20, 40, .55); }
 .den { position: relative; flex: none; height: 216px; background: var(--sky); overflow: hidden; isolation: isolate; }
 .den::before { content: ""; position: absolute; inset: 62% -10% -30%; border-radius: 50% 50% 0 0 / 30% 30% 0 0; background: var(--ground); z-index: -1; }
 .den .actor { --w: 176px; left: 24px; bottom: 10px; }
+.den .actor[data-key="peacock"] { --w: 128px; left: 48px; } /* its tail spreads wide */
+.den .bubble-say { bottom: min(96%, 162px); } /* keep the whole bubble inside the pop-up */
 .den .title { position: absolute; left: 226px; right: 20px; bottom: 34px; }
 .den .title h2 { font-size: clamp(2rem, 7vw, 3rem); }
 .den .title p { font: 700 1.15rem/1.3 var(--font-display); }
@@ -238,7 +240,7 @@ dialog::backdrop { background: rgba(28, 20, 40, .55); }
 .when { margin-bottom: 20px; padding: 11px 16px; border-radius: 16px; background: #ffeabf; font-size: .98rem; } .when b { display: block; }
 .den-body h3 { margin: 22px 0 10px; } .den-body h3:first-child { margin-top: 0; }
 .den-body .btns { margin-top: 26px; }
-@media (max-width: 520px) { .den { height: 176px; } .den .actor { --w: 138px; left: 12px; } .den .title { left: 160px; bottom: 24px; } }
+@media (max-width: 520px) { .den { height: 176px; } .den .bubble-say { bottom: min(96%, 122px); } .den .actor { --w: 138px; left: 12px; } .den .actor[data-key="peacock"] { --w: 100px; left: 31px; } .den .title { left: 160px; bottom: 24px; } }
 
 .names { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); }
 .name { position: relative; display: grid; grid-template-columns: 1fr auto auto; gap: 2px 8px; align-items: center; padding: 13px 14px 13px 18px; background: var(--cream); border-radius: 20px; }
