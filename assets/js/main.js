@@ -267,7 +267,13 @@ function initNames() {
 
   box.addEventListener("click", (e) => { const p = e.target.closest(".pen"); if (p) wake(pens().find((r) => r.id === p.dataset.id)); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest(".close")) dlg.close(); });
-  dlg.addEventListener("close", () => { open = null; history.replaceState(null, "", location.pathname + location.search); draw(); });
+  dlg.addEventListener("close", () => {
+    const id = open?.id;
+    open = null;
+    history.replaceState(null, "", location.pathname + location.search);
+    draw();
+    $(`.pen[data-id="${id}"]`, box)?.focus({ preventScroll: true }); // put keyboard users back where they were
+  });
   search.addEventListener("input", draw);
   $$(".seg button").forEach((b) => b.addEventListener("click", () => {
     who = b.dataset.who;

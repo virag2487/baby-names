@@ -127,6 +127,15 @@ button { cursor: pointer; }
   .steps .who { grid-row: span 2; width: 92px; margin: 0; }
   .steps h3 { align-self: end; } .steps p { align-self: start; }
 }
+.parents { text-align: center; }
+.parents > p { max-width: 36em; margin: 10px auto 0; }
+.photos { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: clamp(12px, 2.4vw, 28px); align-items: center; margin-top: 30px; }
+.photos figure { margin: 0; padding: 10px 10px 30px; background: #fff; border-radius: 6px; box-shadow: 0 10px 26px rgba(40, 30, 20, .24); transform: rotate(-3deg); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.photos figure:last-child { transform: rotate(3deg); }
+.photos .lead { transform: rotate(.6deg); }
+.photos figure:hover { transform: rotate(0) scale(1.04); }
+.photos img { display: block; width: 100%; height: auto; border-radius: 3px; }
+@media (max-width: 720px) { .photos { grid-template-columns: 1fr 1fr; gap: 16px 14px; } .photos .lead { grid-column: 1 / -1; order: -1; } .photos figure { padding: 8px 8px 22px; } }
 .card-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 20px; margin-bottom: 20px; }
 .card-head a { font-weight: 800; }
 .goodnight { min-height: 100vh; min-height: 100svh; margin-top: 16vh; text-align: center; color: #fff7dd; padding-top: clamp(178px, 28.500vh, 320px); }
