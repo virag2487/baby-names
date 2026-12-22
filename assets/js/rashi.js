@@ -22,11 +22,11 @@ const RASHIS = [
 // Published panchangs agree to within about a minute.
 // Whatever day it is, the moment of birth counts, not the time zone. Empty this list to stop highlighting.
 const LIKELY = [
-  { id: "makar", when: "January\u00a08, 2:29\u00a0am and January\u00a010, 3:05\u00a0pm" },
-  { id: "kumbh", when: "January\u00a010, 3:05\u00a0pm and January\u00a013, 2:10\u00a0am" },
-  { id: "meen", when: "January\u00a013, 2:10\u00a0am and January\u00a015, 10:21\u00a0am" },
-  { id: "mesh", when: "January\u00a015, 10:21\u00a0am and January\u00a017, 2:52\u00a0pm" },
-].map((l) => Object.assign(RASHIS.find((r) => r.id === l.id), { when: l.when }));
+  { id: "makar", from: "2027-01-08T02:29-08:00", to: "2027-01-10T15:05-08:00" },
+  { id: "kumbh", from: "2027-01-10T15:05-08:00", to: "2027-01-13T02:10-08:00" },
+  { id: "meen",  from: "2027-01-13T02:10-08:00", to: "2027-01-15T10:21-08:00" },
+  { id: "mesh",  from: "2027-01-15T10:21-08:00", to: "2027-01-17T14:52-08:00" },
+].map((l) => Object.assign(RASHIS.find((r) => r.id === l.id), { from: l.from, to: l.to }));
 
 const LETTER_TO_RASHI = {};
 RASHIS.forEach((r) => r.letters.forEach(([l]) => { LETTER_TO_RASHI[l] = r; }));

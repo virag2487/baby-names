@@ -231,6 +231,25 @@ const byHearts = (a, b) => (b.hearts || 0) - (a.hearts || 0) || a.name.localeCom
 // ---------------- the four likely Rashis ----------------
 const lettersOf = (r) => r.letters.map(([l]) => l).filter((l) => l !== "ष").join(" ");
 const englishOf = (r) => [...new Set(r.letters.map(([, en]) => en.replace(/^(\w+) \(hard\)$/, "hard\u00a0$1")))].filter(Boolean).join(", ");
+// "January 13, 2:10 am" in a time zone (the visitor's own when none is given).
+function moment(iso, timeZone) {
+  const p = {};
+  new Intl.DateTimeFormat("en-US", { timeZone, month: "long", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true })
+    .formatToParts(new Date(iso)).forEach((x) => { p[x.type] = x.value; });
+  return `${p.month}\u00a0${p.day}, ${p.hour}:${p.minute}\u00a0${p.dayPeriod.toLowerCase()}`;
+}
+
+// Pacific time comes first, because that's where the baby will be born. Visitors elsewhere also get their own time.
+function whenHTML(r) {
+  const PT = "America/Los_Angeles", from = moment(r.from, PT), to = moment(r.to, PT), myFrom = moment(r.from), myTo = moment(r.to);
+  const local = new Intl.DateTimeFormat("en-US", { timeZoneName: "long" });
+  let zone = (local.formatToParts(new Date(r.from)).find((x) => x.type === "timeZoneName") || {}).value;
+  // Some places only have "GMT+00:00" for a name: say "London time" instead.
+  if (/^(GMT|UTC)[+-]/.test(zone)) { const city = (local.resolvedOptions().timeZone || "").split("/").slice(1).pop(); if (city) zone = `${city.replace(/_/g, " ")} time`; }
+  const mine = myFrom === from && myTo === to ? "" : `<span class="mine"><b>In your time</b>${myFrom} to ${myTo}${zone ? ` (${esc(zone)})` : ""}</span>`;
+  return `<p class="when"><b>One of our most likely Rashis</b>If the baby comes between ${from} and ${to}, Pacific time.${mine}</p>`;
+}
+
 function initLikely() {
   $$("[data-likely]").forEach((el) => {
     if (!LIKELY.length) { el.closest("section, .likely-box").hidden = true; return; }
@@ -305,7 +324,7 @@ function initNames() {
     const focused = dlg.contains(document.activeElement);
     dlg.innerHTML = `<button type="button" class="close" aria-label="Close">✕</button>
       <div class="den" style="--sky:${sky};--ground:${ground}">${actor(r.animal)}<div class="title"><h2 id="den-title">${r.name} <span lang="gu">${r.guj}</span></h2><p>${r === LOST ? "Letters that aren’t on our chart" : r.letters.map(([l, en]) => `${l} ${en}`).join(" · ")}</p></div></div>
-      <div class="den-body">${r.when ? `<p class="when"><b>One of our most likely Rashis</b>If the baby comes between ${r.when}, Pacific time.</p>` : ""}${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
+      <div class="den-body">${r.from ? whenHTML(r) : ""}${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
     if (focused) $(".close", dlg).focus();
   }
   // iPhones before iOS 15.4 have no dialog support, so open and close it by hand there.
