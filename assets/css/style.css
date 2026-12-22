@@ -103,11 +103,12 @@ button { cursor: pointer; }
 @media (max-width: 720px) {
   .nav-toggle { display: block; order: 1; }
   .music-tip { right: 62px; }
+  body:not([data-world="home"]) .music-tip { display: none; } /* it would cover the page title */
   .nav ul { display: none; position: absolute; top: calc(100% + 8px); right: 0; left: 0; flex-direction: column; background: var(--paper); border-radius: var(--radius); padding: 10px; box-shadow: 0 14px 34px rgba(40, 30, 20, .24); }
   .nav.open ul { display: flex; }
   .nav li a { padding: 13px 18px; }
 }
-@media (max-width: 359px) { .nav { gap: 6px; padding-inline: 10px 8px; } .brand { gap: 5px; font-size: 1.05rem; } .brand img { width: 32px; height: 32px; } .nav-toggle { padding-inline: 12px; } }
+@media (max-width: 359px) { .music-tip { display: none; } .nav { gap: 6px; padding-inline: 10px 8px; } .brand { gap: 5px; font-size: 1.05rem; } .brand img { width: 32px; height: 32px; } .nav-toggle { padding-inline: 12px; } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 10px 26px; border: 0; border-radius: 999px; background: var(--marigold); box-shadow: 0 5px 0 var(--marigold-deep), 0 12px 22px rgba(40, 30, 20, .16); font: 800 1.12rem/1.1 var(--font-display); text-decoration: none; transition: transform .12s, box-shadow .12s; }
 .btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--marigold-deep), 0 16px 26px rgba(40, 30, 20, .18); }
