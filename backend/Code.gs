@@ -15,7 +15,7 @@ const MAX_ROWS = 2000;
 // The website asks for the list of names.
 function doGet() {
   const names = readRows_()
-    .filter(function (r) { return r.name && !/^(no|n|hide)$/i.test(r.show); })
+    .filter(function (r) { return r.name && !r.hidden; })
     .map(function (r) {
       return { name: r.name, for: r.for, rashi: r.rashi, letter: r.letter, meaning: r.meaning, by: r.by, hearts: r.hearts };
     });
@@ -33,7 +33,7 @@ function doPost(e) {
 function heart_(p) {
   return withLock_(function () {
     const i = readRows_().findIndex(function (r) {
-      return r.name.toLowerCase() === clean_(p.name, 40).toLowerCase() && r.for === p.for;
+      return r.name.toLowerCase() === clean_(p.name, 40).toLowerCase() && r.for === for_(p.for) && !r.hidden;
     });
     if (i < 0) return { ok: false, error: 'That name is no longer on the list.' };
     const cell = sheet_().getRange(i + 2, HEADERS.indexOf('Hearts') + 1);
@@ -56,10 +56,13 @@ function suggest_(p) {
   return withLock_(function () {
     const rows = readRows_();
     if (rows.length >= MAX_ROWS) return { ok: false, error: 'The list is full.' };
-    const same = rows.some(function (r) {
-      return r.name.toLowerCase() === name.toLowerCase() && (r.for === who || r.for === 'Either');
-    });
-    if (same) return { ok: true, duplicate: true };
+    const same = rows.filter(function (r) { return r.name.toLowerCase() === name.toLowerCase(); });
+    if (same.some(function (r) { return r.for === who || r.for === 'Either'; })) return { ok: true, duplicate: true };
+    if (who === 'Either' && same.length) {
+      // It was only for a boy or only for a girl: widen that row instead of listing the name twice.
+      if (same.length === 1) sheet_().getRange(rows.indexOf(same[0]) + 2, HEADERS.indexOf('For') + 1).setValue('Either');
+      return { ok: true, duplicate: true };
+    }
     sheet_().appendRow([new Date(), name, who, rashi, letter, text_(p.meaning, 200), text_(p.by, 40), 'yes', 0]);
     return { ok: true };
   });
@@ -96,12 +99,18 @@ function sheet_() {
 function readRows_() {
   return sheet_().getDataRange().getValues().slice(1).map(function (r) {
     const s = r.map(function (v) { return String(v).trim(); });
-    return { name: s[1], for: s[2] || 'Either', rashi: s[3], letter: s[4], meaning: s[5], by: s[6], show: s[7], hearts: Number(s[8]) || 0 };
+    return { name: s[1], for: for_(s[2]), rashi: s[3], letter: s[4], meaning: s[5], by: s[6], hidden: /^(no|n|hide)$/i.test(s[7]), hearts: Number(s[8]) || 0 };
   });
 }
 
+// Rows typed by hand may say "boy", "G" or "both".
+function for_(value) {
+  return /^(b|boys?|m|male)$/i.test(value) ? 'Boy' : /^(g|girls?|f|female)$/i.test(value) ? 'Girl' : 'Either';
+}
+
+// Also drops the invisible joiners some keyboards add inside Gujarati and Hindi letters.
 function clean_(value, max) {
-  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  return String(value || '').replace(/[\u200B-\u200D\uFEFF]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
 // Stops typed text such as "=IMPORTXML(...)" from running as a formula in the sheet.

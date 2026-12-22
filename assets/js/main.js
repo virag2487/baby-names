@@ -99,6 +99,7 @@ function buildWorld() {
     const n = (scrollY - h * 0.35) / (root.scrollHeight - h * 1.55);
     night = Math.min(1, Math.max(0, n || 0));
     root.style.setProperty("--night", night.toFixed(3));
+    world.classList.toggle("dark", night > 0.5); // stars and fireflies only move once they can be seen
     syncSleep();
   };
   addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
@@ -133,25 +134,39 @@ async function send(fields) {
 async function loadNames() {
   const data = await (await fetch(`${API}?t=${Date.now()}`)).json();
   if (!data.ok) throw new Error("backend");
-  return data.names.map((n) => ({ ...n, home: rashiFor(n) }));
+  // sheetFor is the For cell exactly as typed, which the backend needs to find the row again.
+  return data.names.map((n) => ({ ...n, sheetFor: n.for, for: forWhom(n.for), home: rashiFor(n) }));
 }
+// Rows typed into the sheet by hand may say "boy", "G" or "both".
+const forWhom = (v) => (/^(b|boys?|m|male)$/i.test(v) ? "Boy" : /^(g|girls?|f|female)$/i.test(v) ? "Girl" : "Either");
 
 // ---------------- a name on the list ----------------
-const keyOf = (n) => `${n.name.toLowerCase()}|${n.for}`;
+const keyOf = (n, who = n.for) => `${n.name.toLowerCase()}|${who}`;
+// The names this device has hearted. Kept in memory when the browser blocks storage.
 const mine = {
-  read() { try { return new Set(JSON.parse(localStorage.getItem("hearts") || "[]")); } catch { return new Set(); } },
-  write(s) { try { localStorage.setItem("hearts", JSON.stringify([...s])); } catch { /* private mode */ } },
+  kept: null,
+  read() { try { return new Set(this.kept || JSON.parse(localStorage.getItem("hearts") || "[]")); } catch { return new Set(); } },
+  // A "Boy" name can later become "Either", so an "Either" name also answers to its older keys.
+  keys: (n) => (n.for === "Either" ? ["Either", "Boy", "Girl"].filter((w) => w === "Either" || !NAMES.some((o) => keyOf(o) === keyOf(n, w))) : [n.for]).map((w) => keyOf(n, w)),
+  has(n) { const s = this.read(); return this.keys(n).some((k) => s.has(k)); },
+  set(n, on) {
+    const s = this.read();
+    this.keys(n).forEach((k) => s.delete(k));
+    if (on) s.add(keyOf(n));
+    try { localStorage.setItem("hearts", JSON.stringify([...s])); } catch { this.kept = [...s]; }
+  },
 };
+const heartLabel = (n) => `Heart ${n.name}, ${n.hearts || 0} so far`;
 const HEART = `<svg viewBox="0 0 24 24"><path d="M12 20.500 C4 14.500 2.500 10.800 2.500 8.300 A4.900 4.900 0 0 1 12 6.600 A4.900 4.900 0 0 1 21.500 8.300 C21.500 10.800 20 14.500 12 20.500 Z" stroke-linejoin="round"/></svg>`;
 const SPEAKER = `<svg viewBox="0 0 24 24"><path d="M4 9.500 v5 h3.500 L12 18.500 v-13 L7.500 9.500 Z M15.500 9 q2 3 0 6 M18.500 6.500 q4 5.500 0 11"/></svg>`;
 
 let NAMES = [];
 function nameHTML(n, showHome) {
-  const on = mine.read().has(keyOf(n));
+  const on = mine.has(n);
   const bits = [showHome && (n.home ? n.home.name : "Still sorting"), n.for === "Either" ? "Boy or girl" : showHome && n.for].filter(Boolean).join(" · ");
   return `<div class="name" data-i="${NAMES.indexOf(n)}"><b>${esc(n.name)}</b>
     ${"speechSynthesis" in window ? `<button type="button" class="icon-btn speak" aria-label="Hear ${esc(n.name)}">${SPEAKER}</button>` : "<i></i>"}
-    <button type="button" class="icon-btn heart" aria-pressed="${on}" aria-label="Heart ${esc(n.name)}">${HEART}<span>${n.hearts || 0}</span></button>
+    <button type="button" class="icon-btn heart" aria-pressed="${on}" aria-label="${esc(heartLabel(n))}">${HEART}<span>${n.hearts || 0}</span></button>
     ${n.meaning ? `<p>${esc(n.meaning)}</p>` : ""}${bits || n.by ? `<p class="by">${esc([bits, n.by && `from ${n.by}`].filter(Boolean).join(" · "))}</p>` : ""}</div>`;
 }
 
@@ -162,23 +177,28 @@ document.addEventListener("click", async (e) => {
   const say = e.target.closest(".speak");
   if (say) return speak(n.name, say);
   const heart = e.target.closest(".heart");
-  if (!heart || heart.disabled) return;
-  const set = mine.read(), key = keyOf(n), on = !set.has(key);
-  // A "boy or girl" name can be on screen twice, so update every copy.
-  const copies = $$(`.name[data-i="${row.dataset.i}"] .heart`);
-  const paint = (isOn, count) => { n.hearts = count; copies.forEach((h) => { h.setAttribute("aria-pressed", isOn); $("span", h).textContent = count; }); };
-  const lock = (busy) => copies.forEach((h) => { h.disabled = busy; });
-  const before = n.hearts || 0;
-  lock(true);
+  if (!heart || n.saving) return;
+  const on = !mine.has(n), before = n.hearts || 0;
+  // Remember it straight away, and look the hearts up each time: the enclosure can be
+  // closed and reopened while this is saving, and a "boy or girl" name is on screen twice.
+  const paint = (isOn, count) => {
+    n.hearts = count;
+    mine.set(n, isOn);
+    $$(`.name[data-i="${row.dataset.i}"] .heart`).forEach((h) => { h.setAttribute("aria-pressed", isOn); h.setAttribute("aria-label", heartLabel(n)); $("span", h).textContent = count; });
+  };
+  n.saving = true;
+  $(".oops", row)?.remove();
   paint(on, Math.max(0, before + (on ? 1 : -1)));
   try {
-    const r = await send({ action: "heart", name: n.name, for: n.for, on: on ? "1" : "0" });
+    const r = await send({ action: "heart", name: n.name, for: n.sheetFor, on: on ? "1" : "0" });
     if (!r.ok) throw new Error(r.error);
-    on ? set.add(key) : set.delete(key);
-    mine.write(set);
     paint(on, r.hearts);
-  } catch { paint(!on, before); }
-  lock(false);
+  } catch {
+    paint(!on, before);
+    row.insertAdjacentHTML("beforeend", `<p class="oops" role="alert">That heart didn’t save. Please try again.</p>`);
+    setTimeout(() => $(".oops", row)?.remove(), 5000);
+  }
+  n.saving = false;
 });
 
 function speak(name, btn) {
@@ -231,8 +251,10 @@ function initNames() {
   const pens = () => (NAMES.some((n) => !n.home) ? [...RASHIS, LOST] : RASHIS);
   const inPen = (r, w) => NAMES.filter((n) => (r === LOST ? !n.home : n.home === r) && fits(n, w)).sort(byHearts);
 
+  const waiting = () => ({ off: "The gates open very soon.", loading: "Counting everyone in…", error: "The names couldn’t load. Please refresh the page." }[state]);
+
   function draw() {
-    summary.textContent = { off: "The gates open very soon.", loading: "Counting everyone in…", error: "The names couldn’t load. Please refresh the page." }[state] ||
+    summary.textContent = waiting() ||
       (NAMES.length ? `${NAMES.length} ${NAMES.length === 1 ? "name" : "names"} so far. Tap an enclosure to wake it up.` : "It’s empty, and ready for your ideas.");
     const q = search.value.trim().toLowerCase();
     if (q && state === "ready") {
@@ -253,20 +275,26 @@ function initNames() {
   function fill(r) {
     const [sky, ground] = HABITATS[r.animal];
     const list = (w, title) => { const l = inPen(r, w); return `<h3>${title}</h3>${l.length ? `<div class="names">${l.map((n) => nameHTML(n)).join("")}</div>` : `<p class="none">No ${title.toLowerCase()} here yet.</p>`}`; };
+    const lists = waiting() ? `<p class="none">${waiting()}</p>` : `${who !== "Girl" ? list("Boy", "Boy names") : ""}${who !== "Boy" ? list("Girl", "Girl names") : ""}`;
+    const focused = dlg.contains(document.activeElement);
     dlg.innerHTML = `<button type="button" class="close" aria-label="Close">✕</button>
       <div class="den" style="--sky:${sky};--ground:${ground}">${actor(r.animal)}<div class="title"><h2 id="den-title">${r.name} <span lang="gu">${r.guj}</span></h2><p>${r === LOST ? "Letters that aren’t on our chart" : r.letters.map(([l, en]) => `${l} ${en}`).join(" · ")}</p></div></div>
-      <div class="den-body">${who !== "Girl" ? list("Boy", "Boy names") : ""}${who !== "Boy" ? list("Girl", "Girl names") : ""}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
+      <div class="den-body">${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
+    if (focused) $(".close", dlg).focus();
   }
+  // iPhones before iOS 15.4 have no dialog support, so open and close it by hand there.
+  const basic = !dlg.showModal;
+  const shut = () => { if (!basic) return dlg.close(); dlg.removeAttribute("open"); dlg.dispatchEvent(new Event("close")); };
   function wake(r) {
     open = r;
     fill(r);
-    if (!dlg.open) dlg.showModal();
+    if (basic) { dlg.classList.add("basic"); dlg.setAttribute("open", ""); } else if (!dlg.open) dlg.showModal();
     history.replaceState(null, "", `#${r.id}`);
-    setTimeout(() => react($(".den .actor", dlg)), 350);
+    setTimeout(() => { if (open) react($(".den .actor", dlg)); }, 350);
   }
 
   box.addEventListener("click", (e) => { const p = e.target.closest(".pen"); if (p) wake(pens().find((r) => r.id === p.dataset.id)); });
-  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest(".close")) dlg.close(); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest(".close")) shut(); });
   dlg.addEventListener("close", () => {
     const id = open?.id;
     open = null;
@@ -293,7 +321,9 @@ function initSuggest() {
   const form = $("#suggest");
   if (!form) return;
   const star = $(".star"), sign = $(".sign"), sounds = $("#sounds"), error = $("#error"), btn = $("button[type=submit]", form), done = $("#done");
-  let letters = [], shown = "", home = null;
+  let letters = [], shown = "", home = null, picked = "", sending = false;
+  // Some keyboards add invisible joiners inside Gujarati and Hindi letters.
+  const typedName = () => form.name.value.replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
 
   function show(key) {
     if (key === shown) return;
@@ -304,9 +334,11 @@ function initSuggest() {
   }
   function chosen() { return form.sound?.value || $("input:checked", sounds)?.value || letters[0] || ""; }
   function update() {
-    const name = form.name.value.trim(), next = startingLetters(name);
-    if (next.join() !== letters.join()) {
+    const name = typedName(), next = startingLetters(name);
+    // A hard or soft choice belongs to the name it was made for.
+    if (next.join() !== letters.join() || (picked && !name.toLowerCase().startsWith(picked))) {
       letters = next;
+      picked = "";
       sounds.hidden = letters.length < 2;
       $(".picks", sounds).innerHTML = letters.length < 2 ? "" : letters.map((l, i) => `<label><input type="radio" name="sound" value="${l}" ${i ? "" : "checked"}><span><big>${l}</big>${SOUND_HINTS[l]}</span></label>`).join("");
     }
@@ -317,32 +349,43 @@ function initSuggest() {
     sign.innerHTML = !name ? `<b>Which name?</b><span>Type it below and meet its animal</span>` :
       `<b>${esc(name)}</b><span>${home ? `starts with ${l}, so it lives in ${home.name}` : "isn’t on our chart, so we’ll sort it by hand"}</span>`;
   }
-  form.addEventListener("input", (e) => { if (["name", "sound"].includes(e.target.name)) update(); });
+  form.addEventListener("input", (e) => {
+    if (e.target.name === "sound") picked = typedName().slice(0, 3).toLowerCase();
+    if (["name", "sound"].includes(e.target.name)) update();
+  });
   star.addEventListener("click", () => react(star));
   update();
   if (!API) { btn.disabled = true; btn.textContent = "Opening very soon"; }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (sending) return;
+    sending = true;
     error.hidden = true;
     const label = btn.textContent;
-    btn.disabled = true; btn.textContent = "Sending…";
+    btn.setAttribute("aria-disabled", "true"); btn.textContent = "Sending…"; // not "disabled", which would drop keyboard focus
     try {
-      const name = form.name.value.trim();
-      const r = await send({ name, for: form.for.value, letter: chosen(), rashi: home ? home.name : "", meaning: form.meaning.value, by: form.by.value, website: form.website.value });
+      const name = typedName(), who = form.for.value;
+      const r = await send({ name, for: who, letter: chosen(), rashi: home ? home.name : "", meaning: form.meaning.value, by: form.by.value, website: form.website.value });
       if (!r.ok) throw new Error(r.error);
+      // Already on the list: find where it lives now. It may have been moved, or hidden by the parents.
+      const same = r.duplicate ? (await loadNames().catch(() => [])).filter((n) => n.name.toLowerCase() === name.toLowerCase()) : [];
+      const twin = same.find((n) => fits(n, who)) || same[0];
       react(star);
       if (!r.duplicate) confetti();
-      $("h2", done).textContent = r.duplicate ? "Great minds think alike!" : "Thank you!";
-      $("p", done).textContent = r.duplicate ? `${name} is already in the zoo. Give it a heart there.` : home ? `${name} has moved in with our ${home.name} family.` : `${name} is in. We’ll find its Rashi ourselves.`;
-      $("a", done).href = `names.html#${home ? home.id : "sorting"}`;
+      $("h2", done).textContent = twin ? "Great minds think alike!" : "Thank you!";
+      $("p", done).textContent = twin ? `${name} is already in the zoo. Give it a heart there.` : r.duplicate ? `We already have ${name} on our list.` : home ? `${name} has moved in with our ${home.name} family.` : `${name} is in. We’ll find its Rashi ourselves.`;
+      const place = twin ? twin.home : home;
+      $("a", done).textContent = r.duplicate && !twin ? "Visit the zoo" : "See it in the zoo";
+      $("a", done).href = r.duplicate && !twin ? "names.html" : `names.html#${place ? place.id : "sorting"}`;
       form.hidden = true; done.hidden = false;
       $("h2", done).focus();
     } catch (err) {
       error.textContent = err instanceof TypeError || err instanceof SyntaxError || !err.message ? "That didn’t send. Check your connection and try again." : err.message;
       error.hidden = false;
     }
-    btn.disabled = false; btn.textContent = label;
+    sending = false;
+    btn.removeAttribute("aria-disabled"); btn.textContent = label;
   });
   $("#again").addEventListener("click", () => {
     const by = form.by.value;
@@ -371,8 +414,8 @@ function initShare() {
   const url = $("#link").href, text = "Help us name Baby Shah! Suggest a name here:";
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(url); copy.textContent = "Copied!"; }
-    catch { getSelection().selectAllChildren($("#link")); copy.textContent = "Press copy"; }
-    setTimeout(() => { copy.textContent = "Copy link"; }, 2000);
+    catch { getSelection().selectAllChildren($("#link")); copy.textContent = "Link selected, now copy it"; }
+    setTimeout(() => { copy.textContent = "Copy link"; }, 3000);
   });
   $("#whatsapp").href = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
   const more = $("#more");
@@ -381,6 +424,12 @@ function initShare() {
 
 // ---------------- start ----------------
 $(".nav-toggle")?.addEventListener("click", (e) => e.target.setAttribute("aria-expanded", $(".nav").classList.toggle("open")));
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !$(".nav.open")) return;
+  $(".nav").classList.remove("open");
+  $(".nav-toggle").setAttribute("aria-expanded", "false");
+  $(".nav-toggle").focus();
+});
 $$("[data-actor]").forEach((el) => { el.outerHTML = actor(el.dataset.actor); });
 $$("[data-art]").forEach((el) => { el.innerHTML = characterSVG(el.dataset.art); });
 buildWorld();

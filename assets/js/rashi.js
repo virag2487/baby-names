@@ -27,14 +27,15 @@ const SOUND_HINTS = {
   "त": "soft T, as in Tara",      "ट": "hard T, as in Tina",
   "थ": "soft Th, as in Thali",    "ठ": "hard Th, as in Thakur",
   "च": "Ch, as in Chandni",       "छ": "Chh, as in Chhaya",
-  "ज": "Z or J, as in Zoya",      "झ": "Jh, as in Zarna",
+  "ज": "J or Z, as in Jiya", "झ": "Jh, as in Jharna",
 };
 
 // Longest match first. The most likely letter comes first in each list.
 const ENGLISH_SOUNDS = [
-  [/^(gy|gn|jn|dny|o|x)/, []],           // ज्ञ, ओ and X aren't on the chart: sort by hand
+  [/^oo/, ["ऊ"]],                        // Oorja, Oorvi
+  [/^(gy|gn|jn|dny|o|aum|x)/, []],       // ज्ञ, ओ and X aren't on the chart: sort by hand
   [/^chh/, ["छ"]], [/^ch/, ["च", "छ"]],
-  [/^jh/, ["झ"]],  [/^j/, ["ज"]],  [/^z/, ["ज", "झ"]],
+  [/^jhanv/, ["ज", "झ"]], [/^jh/, ["झ", "ज"]], [/^j/, ["ज"]],  [/^z/, ["ज", "झ"]],
   [/^dh/, ["ध"]],  [/^d/, ["द", "ड"]],
   [/^th/, ["थ", "ठ"]], [/^t/, ["त", "ट"]],
   [/^kh/, ["ख"]],  [/^[kqc]/, ["क"]],
@@ -46,14 +47,15 @@ const ENGLISH_SOUNDS = [
   [/^r/, ["र"]],   [/^y/, ["य"]],  [/^l/, ["ल"]],
   [/^a/, ["अ"]],   [/^[ei]/, ["ई"]], [/^u/, ["ऊ"]],
 ];
+const toHindi = (s) => s.replace(/[\u0A80-\u0AFF]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x180));
 const VOWELS = { "आ": "अ", "इ": "ई", "ए": "ई", "ऐ": "ई", "ऍ": "ई", "उ": "ऊ", "ऋ": "र" };
 
 // Returns the possible starting letters, best guess first. [] = not on the chart.
 function startingLetters(name) {
-  let s = String(name || "").trim().toLowerCase().normalize("NFC");
+  let s = String(name || "").trim().toLowerCase().normalize("NFC").replace(/[\u200B-\u200D\uFEFF]/g, "");
   if (!s) return [];
   // Gujarati letters sit exactly 0x180 above their Hindi equivalents.
-  s = s.replace(/[\u0A80-\u0AFF]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x180));
+  s = toHindi(s);
   if (/^[\u0900-\u097F]/.test(s)) {
     if (s.startsWith("ज्ञ")) return [];
     const l = VOWELS[s[0]] || s[0];
@@ -64,10 +66,17 @@ function startingLetters(name) {
   return hit ? hit[1] : [];
 }
 
+// Other spellings the parents might type in the sheet's Rashi column.
+const ALSO = {
+  mesha: "mesh", vrishabh: "vrushabh", vrishabha: "vrushabh", vrushabha: "vrushabh", mithuna: "mithun", karka: "kark",
+  singh: "sinh", simha: "sinh", sinha: "sinh", vrushchik: "vrushik", vrishchik: "vrushik", vrischik: "vrushik", vrishchika: "vrushik",
+  dhan: "dhanu", dhanush: "dhanu", makara: "makar", kumbha: "kumbh", min: "meen", meena: "meen",
+};
+
 // A row from the sheet -> its Rashi. A Rashi typed in the sheet always wins.
 function rashiFor(row) {
-  const typed = String(row.rashi || "").trim().toLowerCase();
-  const byName = typed && RASHIS.find((r) => r.name.toLowerCase() === typed || r.id === typed);
+  const typed = toHindi(String(row.rashi || "").trim().toLowerCase());
+  const byName = typed && RASHIS.find((r) => [r.id, r.zodiac.toLowerCase(), toHindi(r.guj)].includes(ALSO[typed] || typed));
   if (byName) return byName;
   if (LETTER_TO_RASHI[row.letter]) return LETTER_TO_RASHI[row.letter];
   return LETTER_TO_RASHI[startingLetters(row.name)[0]] || null;
