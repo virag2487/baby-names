@@ -471,7 +471,16 @@ function initMute() {
   draw();
   $(".nav").append(b);
   // Give the browser a moment to start by itself before mentioning it.
-  setTimeout(() => { if (zooSound.waiting) { $(".nav").append(tip); setTimeout(() => tip.remove(), 7000); } }, 1200);
+  setTimeout(() => { if (!zooSound.waiting) return;
+    $(".nav").append(tip);
+    // No room on some phones: the gold button is enough there, so don't cover the title or the sign.
+    const t = tip.getBoundingClientRect(), text = document.createRange();
+    const covers = [...document.querySelectorAll("h1, #countdown")].some((el) => {
+      text.selectNodeContents(el);
+      return [...text.getClientRects()].some((r) => r.left < t.right && r.right > t.left && r.top + 3 < t.bottom && r.bottom > t.top);
+    });
+    if (covers) tip.remove(); else setTimeout(() => tip.remove(), 7000);
+  }, 1200);
 }
 
 // ---------------- start ----------------
