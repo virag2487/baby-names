@@ -37,3 +37,4 @@ Then place it with `actor("name", …)` in `buildWorld()`, or `<span data-actor=
 
 The home scene is fixed behind the page, and its night level is the CSS variable `--night` (0 to 1).
 Check it at 375x812, 360x640, 1280x720 and 1366x640: short screens are where things collide.
+- `assets/images/preview-zoo.png` is the picture shown with shared links. It can't update itself, so never put the day countdown in it. If it changes, give it a new file name: WhatsApp and others keep old copies.
