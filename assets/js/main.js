@@ -305,7 +305,7 @@ function initNames() {
     const focused = dlg.contains(document.activeElement);
     dlg.innerHTML = `<button type="button" class="close" aria-label="Close">✕</button>
       <div class="den" style="--sky:${sky};--ground:${ground}">${actor(r.animal)}<div class="title"><h2 id="den-title">${r.name} <span lang="gu">${r.guj}</span></h2><p>${r === LOST ? "Letters that aren’t on our chart" : r.letters.map(([l, en]) => `${l} ${en}`).join(" · ")}</p></div></div>
-      <div class="den-body">${r.when ? `<p class="when"><b>One of our most likely Rashis</b>If the baby comes ${r.when}, Pacific time.</p>` : ""}${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
+      <div class="den-body">${r.when ? `<p class="when"><b>One of our most likely Rashis</b>If the baby comes between ${r.when}, Pacific time.</p>` : ""}${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
     if (focused) $(".close", dlg).focus();
   }
   // iPhones before iOS 15.4 have no dialog support, so open and close it by hand there.

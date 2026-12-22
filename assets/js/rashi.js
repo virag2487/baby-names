@@ -18,13 +18,14 @@ const RASHIS = [
   { id: "meen",     name: "Meen",     guj: "મીન",     zodiac: "Pisces",      animal: "fish",      letters: [["द", "Da"], ["च", "Cha"], ["थ", "Tha"], ["झ", "Jha"]] },
 ];
 
-// The Moon's Rashi around the due date, worked out for January 2027 (Lahiri, Pacific time).
+// The Moon's Rashi around the due date, to the minute, in Pacific time (Lahiri ayanamsa, from NASA JPL Moon positions).
+// Published panchangs agree to within about a minute.
 // Whatever day it is, the moment of birth counts, not the time zone. Empty this list to stop highlighting.
 const LIKELY = [
-  { id: "makar", when: "by January 10, 3 pm" },
-  { id: "kumbh", when: "January 10, 3 pm to January 13, 2 am" },
-  { id: "meen",  when: "January 13, 2 am to January 15, 10 am" },
-  { id: "mesh",  when: "January 15, 10 am to January 17, 3 pm" },
+  { id: "makar", when: "January\u00a08, 2:29\u00a0am and January\u00a010, 3:05\u00a0pm" },
+  { id: "kumbh", when: "January\u00a010, 3:05\u00a0pm and January\u00a013, 2:10\u00a0am" },
+  { id: "meen", when: "January\u00a013, 2:10\u00a0am and January\u00a015, 10:21\u00a0am" },
+  { id: "mesh", when: "January\u00a015, 10:21\u00a0am and January\u00a017, 2:52\u00a0pm" },
 ].map((l) => Object.assign(RASHIS.find((r) => r.id === l.id), { when: l.when }));
 
 const LETTER_TO_RASHI = {};
