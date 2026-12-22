@@ -1,204 +1,378 @@
 // =========================================================
-// Baby Names Site — shared behaviour
+// Baby Shah's zoo: behaviour shared by every page.
+// Needs rashi.js (the chart), config.js (backend URL) and characters.js first.
 // =========================================================
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const API = window.BABY_NAMES_API || "";
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const NOCTURNAL = ["owl"]; // sleeps by day, wakes at night
 
-// ---- mobile nav toggle ----
-document.addEventListener("DOMContentLoaded", () => {
-  const toggle = document.querySelector(".nav-toggle");
-  const links = document.querySelector(".nav-links");
-  if (toggle && links) {
-    toggle.addEventListener("click", () => {
-      const open = links.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  }
+// Suggestions are typed by anyone, so always escape them before they reach innerHTML.
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------------- characters ----------------
+function actor(key, style = "", cls = "") {
+  return `<button type="button" class="actor ${cls}" data-key="${key}" style="${style}" tabindex="-1" aria-hidden="true">${characterSVG(key)}<span class="zzz"><i>z</i><i>z</i><i>z</i></span></button>`;
+}
+
+function react(el) {
+  if (el.classList.contains("react")) return;
+  el.classList.remove("asleep");
+  el.classList.add("react");
+  const say = document.createElement("span");
+  say.className = "bubble-say";
+  say.textContent = SOUNDS[el.dataset.key];
+  el.append(say);
+  if (el.dataset.key === "elephant") spray(el);
+  setTimeout(() => el.classList.remove("react"), 1000);
+  setTimeout(() => { say.remove(); syncSleep(); }, 1500);
+}
+
+function spray(el) {
+  if (CALM) return;
+  $(".trunk-up", el)?.beginElement?.();
+  const svg = $(".zoo-svg", el);
+  svg.classList.add("spraying");
+  setTimeout(() => svg.classList.remove("spraying"), 2400);
+}
+
+document.addEventListener("click", (e) => {
+  const el = e.target.closest(".actor");
+  if (el) react(el);
 });
 
-// ---- countdown to due date (Jan 2027, exact day withheld/unknown) ----
-function startCountdown(targetId, targetDate) {
-  const el = document.getElementById(targetId);
-  if (!el) return;
-  function render() {
-    const now = new Date();
-    let diff = targetDate.getTime() - now.getTime();
-    if (diff < 0) diff = 0;
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const weeks = Math.floor(days / 7);
-    el.querySelector('[data-unit="days"] .num').textContent = days;
-    el.querySelector('[data-unit="weeks"] .num').textContent = weeks;
-  }
-  render();
-  setInterval(render, 1000 * 60 * 30); // refresh every 30 min, no need for per-second
+// ---------------- the world ----------------
+const CLOUD = `<svg viewBox="0 0 220 90"><path d="M30 84 C6 84 4 54 30 52 C28 26 62 16 78 34 C90 4 142 6 146 40 C170 26 200 40 192 62 C214 66 210 84 194 84 Z" fill="#fff"/></svg>`;
+const HILLS = `<svg class="hills" viewBox="0 0 1440 460" preserveAspectRatio="xMidYMax slice">
+  <path d="M0 190 C180 90 330 90 520 170 C700 60 900 70 1060 160 C1200 90 1340 110 1440 170 V460 H0 Z" fill="#a8d69b"/>
+  <path d="M0 250 C200 170 420 180 640 236 C860 170 1150 160 1440 236 V460 H0 Z" fill="#8ac675"/>
+  <path d="M640 460 C650 390 690 330 704 262 H736 C750 330 800 390 850 460 Z" fill="#f3deaa"/>
+  <path d="M0 330 C240 270 480 300 660 326 C700 332 760 332 800 326 C1000 290 1240 280 1440 330 V460 H0 Z" fill="#6fb35b"/>
+  <path d="M610 460 C638 420 676 376 691 326 H749 C766 376 818 420 872 460 Z" fill="#f8e7bb"/>
+  ${[[90, 372], [260, 420], [430, 366], [560, 424], [930, 372], [1060, 430], [1210, 380], [1360, 424]].map(([x, y], i) => `<g stroke="#57994a" stroke-width="5" stroke-linecap="round"><path d="M${x} ${y} q-4 -14 -12 -18 M${x} ${y} v-22 M${x} ${y} q4 -14 12 -18"/></g><circle cx="${x + 34}" cy="${y + 4}" r="7" fill="${["#ff8fa3", "#ffd257", "#fff", "#c79bf0"][i % 4]}"/><circle cx="${x + 34}" cy="${y + 4}" r="2.8" fill="#f6a21c"/>`).join("")}
+</svg>`;
+const TREE_RIGHT = `<svg viewBox="0 0 420 560"><path d="M300 560 C312 440 300 330 306 220 H356 C360 330 362 440 388 560 Z" fill="#a06a3d"/><path d="M314 262 C230 250 150 254 70 236 C64 226 68 216 80 218 C160 232 240 222 318 222 Z" fill="#a06a3d"/><g class="canopy"><circle cx="330" cy="110" r="106" fill="#4f9147"/><circle cx="236" cy="150" r="70" fill="#5fa354"/><circle cx="392" cy="176" r="74" fill="#5fa354"/><circle cx="300" cy="84" r="66" fill="#77b867"/></g></svg>`;
+const TREE_LEFT = `<svg viewBox="0 0 320 470"><path d="M142 470 C150 380 128 300 92 236 L116 222 C140 262 154 290 162 320 C168 282 190 250 222 218 L242 236 C204 288 188 372 196 470 Z" fill="#9b683e"/><g class="canopy"><ellipse cx="96" cy="196" rx="96" ry="42" fill="#5b9d4e"/><ellipse cx="226" cy="186" rx="94" ry="42" fill="#5b9d4e"/><ellipse cx="160" cy="154" rx="104" ry="44" fill="#79b965"/></g></svg>`;
+const GATE = `<svg viewBox="0 0 380 270"><rect x="28" y="70" width="34" height="200" rx="8" fill="#b9793f"/><rect x="318" y="70" width="34" height="200" rx="8" fill="#b9793f"/><path d="M36 100 h18 M36 140 h18 M36 180 h18 M326 100 h18 M326 140 h18 M326 180 h18" stroke="#8a5528" stroke-width="4" stroke-linecap="round"/><path d="M12 78 C120 6 260 6 368 78 L356 122 C256 62 124 62 24 122 Z" fill="#ffb52e" stroke="#d98508" stroke-width="6" stroke-linejoin="round"/><path id="arc" d="M36 104 C128 44 252 44 344 104" fill="none"/><text font-family="'Baloo 2',sans-serif" font-weight="800" font-size="37" fill="#3a2a24" text-anchor="middle"><textPath href="#arc" startOffset="50%">Baby Shah’s Zoo</textPath></text>
+  <circle cx="45" cy="56" r="13" fill="#e8506e"/><circle cx="335" cy="56" r="13" fill="#e8506e"/><g class="lamp"><circle cx="45" cy="56" r="34" fill="rgba(255,226,120,.45)"/><circle cx="335" cy="56" r="34" fill="rgba(255,226,120,.45)"/><circle cx="45" cy="56" r="13" fill="#fff0b0"/><circle cx="335" cy="56" r="13" fill="#fff0b0"/></g></svg>`;
+
+const scatter = (n, fn) => Array.from({ length: n }, (_, i) => fn((i * 61.803) % 100, (i * 75.488 + 7) % 100, i)).join("");
+
+function buildWorld() {
+  const kind = document.body.dataset.world;
+  const world = document.createElement("div");
+  world.className = "world";
+  world.setAttribute("aria-hidden", "true");
+  world.innerHTML = `<div class="sky sky-day"></div><div class="sky sky-dusk"></div><div class="sky sky-night"></div>
+    <div class="stars">${scatter(46, (x, y, i) => `<i style="left:${x}%;top:${y}%;--s:${2 + (i % 3)}px;animation-delay:-${i % 7}s"></i>`)}</div>
+    <div class="sun"></div><div class="moon"></div>
+    <div class="cloud" style="left:5%;top:15%">${CLOUD}</div><div class="cloud only-wide" style="left:68%;top:30%;animation-delay:-6s;scale:.75">${CLOUD}</div><div class="cloud only-wide" style="left:26%;top:7%;animation-delay:-9s;scale:.6">${CLOUD}</div>
+    ${HILLS}
+    ${kind !== "home" ? "" : `
+      <div class="tree only-wide" style="--w:clamp(180px,23vw,330px);--y:clamp(84px,17vh,190px);left:-4%">${TREE_LEFT}</div>
+      <div class="tree" style="--w:clamp(176px,min(30vw,57vh),440px);--y:clamp(56px,12vh,130px);right:clamp(-64px,-7vw,-60px)">${TREE_RIGHT}
+        ${actor("monkeyswing", "--w:34%;--x:24%;--y:auto;top:40.500%")}${actor("owl", "--w:21%;--x:5%;--y:59.500%")}</div>
+      <div class="gate">${GATE}</div>
+      ${actor("giraffe", "--w:clamp(84px,max(14.500vw,min(30vw,15vh)),210px);--x:clamp(-10px,14vw - 90px,7vw);--y:clamp(66px,12vh,130px)")}
+      ${actor("lion", "--w:clamp(96px,12.500vw,180px);--x:23%;--y:clamp(50px,8vh,86px)", "only-wide")}
+      ${actor("penguin", "--w:clamp(76px,9.500vw,136px);--x:36%;--y:clamp(18px,3vh,34px)", "only-wide")}
+      ${actor("panda", "--w:clamp(98px,12.500vw,180px);--x:clamp(39%,56% - 60px,54%);--y:clamp(24px,4vh,44px)")}
+      ${actor("elephant", "--w:clamp(116px,15.500vw,226px);--x:clamp(62%,54% + 60px,68%);--y:clamp(56px,9vh,100px)")}
+      ${actor("bunny", "--w:clamp(70px,8.500vw,122px);--x:84%;--y:clamp(12px,2.500vh,26px)", "only-wide")}
+      ${actor("turtle", "--w:clamp(92px,11vw,156px);--x:3%;--y:clamp(4px,1.500vh,18px)")}
+      ${actor("butterfly", "--w:clamp(46px,5vw,72px);--x:24%;--y:clamp(230px,43vh,400px)", "only-wide")}
+      ${actor("bee", "--w:clamp(38px,4.200vw,60px);--x:71%;--y:clamp(210px,38vh,370px)", "only-wide")}`}
+    <div class="tint"></div>
+    <div class="fireflies">${scatter(14, (x, y, i) => `<i style="left:${x}%;top:${y}%;animation-delay:-${(i * 1.3) % 5}s"></i>`)}</div>`;
+  document.body.prepend(world);
+
+  const root = document.documentElement;
+  const fixed = { day: 0, golden: 0.3, dusk: 0.42 }[kind];
+  if (fixed !== undefined) { root.style.setProperty("--night", fixed); return; }
+
+  // Home: day turns to night as you scroll down.
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const h = innerHeight;
+    const n = (scrollY - h * 0.35) / (root.scrollHeight - h * 1.55);
+    night = Math.min(1, Math.max(0, n || 0));
+    root.style.setProperty("--night", night.toFixed(3));
+    syncSleep();
+  };
+  addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener("resize", update);
+  new ResizeObserver(update).observe(document.body);
+  update();
+  setInterval(() => { const e = $(".world .actor[data-key=elephant]"); if (night < 0.6 && !document.hidden) spray(e); }, 9000);
 }
-window.startCountdown = startCountdown;
 
-// ---- Rashi directory (names.html) ----
-async function initNamesDirectory() {
-  const listEl = document.getElementById("rashi-list");
-  if (!listEl) return;
+let night = 0;
+function syncSleep() {
+  $$(".world .actor").forEach((el, i) => {
+    if (el.classList.contains("react")) return;
+    const owl = NOCTURNAL.includes(el.dataset.key);
+    el.classList.toggle("asleep", owl ? night < 0.55 : night > 0.66 + (i % 6) * 0.04);
+  });
+}
 
-  let data;
+// Everyone glances towards the pointer.
+addEventListener("pointermove", (e) => {
+  const s = document.documentElement.style;
+  s.setProperty("--lx", ((e.clientX / innerWidth - 0.5) * 5).toFixed(1) + "px");
+  s.setProperty("--ly", ((e.clientY / innerHeight - 0.5) * 4).toFixed(1) + "px");
+}, { passive: true });
+
+// ---------------- backend ----------------
+async function send(fields) {
+  // A plain form post needs no CORS preflight, which Apps Script can't answer.
+  const res = await fetch(API, { method: "POST", body: new URLSearchParams(fields) });
+  return res.json();
+}
+async function loadNames() {
+  const data = await (await fetch(`${API}?t=${Date.now()}`)).json();
+  if (!data.ok) throw new Error("backend");
+  return data.names.map((n) => ({ ...n, home: rashiFor(n) }));
+}
+
+// ---------------- a name on the list ----------------
+const keyOf = (n) => `${n.name.toLowerCase()}|${n.for}`;
+const mine = {
+  read() { try { return new Set(JSON.parse(localStorage.getItem("hearts") || "[]")); } catch { return new Set(); } },
+  write(s) { try { localStorage.setItem("hearts", JSON.stringify([...s])); } catch { /* private mode */ } },
+};
+const HEART = `<svg viewBox="0 0 24 24"><path d="M12 20.500 C4 14.500 2.500 10.800 2.500 8.300 A4.900 4.900 0 0 1 12 6.600 A4.900 4.900 0 0 1 21.500 8.300 C21.500 10.800 20 14.500 12 20.500 Z" stroke-linejoin="round"/></svg>`;
+const SPEAKER = `<svg viewBox="0 0 24 24"><path d="M4 9.500 v5 h3.500 L12 18.500 v-13 L7.500 9.500 Z M15.500 9 q2 3 0 6 M18.500 6.500 q4 5.500 0 11"/></svg>`;
+
+let NAMES = [];
+function nameHTML(n, showHome) {
+  const on = mine.read().has(keyOf(n));
+  const bits = [showHome && (n.home ? n.home.name : "Still sorting"), n.for === "Either" ? "Boy or girl" : showHome && n.for].filter(Boolean).join(" · ");
+  return `<div class="name" data-i="${NAMES.indexOf(n)}"><b>${esc(n.name)}</b>
+    ${"speechSynthesis" in window ? `<button type="button" class="icon-btn speak" aria-label="Hear ${esc(n.name)}">${SPEAKER}</button>` : "<i></i>"}
+    <button type="button" class="icon-btn heart" aria-pressed="${on}" aria-label="Heart ${esc(n.name)}">${HEART}<span>${n.hearts || 0}</span></button>
+    ${n.meaning ? `<p>${esc(n.meaning)}</p>` : ""}${bits || n.by ? `<p class="by">${esc([bits, n.by && `from ${n.by}`].filter(Boolean).join(" · "))}</p>` : ""}</div>`;
+}
+
+document.addEventListener("click", async (e) => {
+  const row = e.target.closest(".name");
+  if (!row) return;
+  const n = NAMES[row.dataset.i];
+  const say = e.target.closest(".speak");
+  if (say) return speak(n.name, say);
+  const heart = e.target.closest(".heart");
+  if (!heart || heart.disabled) return;
+  const set = mine.read(), key = keyOf(n), on = !set.has(key);
+  const paint = (isOn, count) => { n.hearts = count; heart.setAttribute("aria-pressed", isOn); $("span", heart).textContent = count; };
+  const before = n.hearts || 0;
+  heart.disabled = true;
+  paint(on, Math.max(0, before + (on ? 1 : -1)));
   try {
-    const res = await fetch("assets/data/names.json");
-    data = await res.json();
-  } catch (err) {
-    listEl.innerHTML = '<p class="empty-state">Could not load the name list right now — please refresh.</p>';
-    return;
-  }
+    const r = await send({ action: "heart", name: n.name, for: n.for, on: on ? "1" : "0" });
+    if (!r.ok) throw new Error(r.error);
+    on ? set.add(key) : set.delete(key);
+    mine.write(set);
+    paint(on, r.hearts);
+  } catch { paint(!on, before); }
+  heart.disabled = false;
+});
 
-  const searchInput = document.getElementById("name-search");
-  const genderButtons = document.querySelectorAll(".gender-toggle button");
-  let activeGender = "both";
-  let query = "";
-  const openIds = new Set();
-
-  function tagClass(tag) {
-    const clean = tag.replace(/[^a-zA-Z]/g, "").toLowerCase();
-    return "tag tag-" + clean;
-  }
-
-  function nameCard(entry) {
-    const noteHtml = entry.note ? `<div class="src">${entry.note}</div>` : "";
-    return `
-      <div class="name-card" data-name="${entry.name.toLowerCase()}">
-        <div class="nm-row">
-          <span class="nm">${entry.name}</span>
-          <button type="button" class="pronounce-btn" data-name="${entry.name}" aria-label="Hear how to pronounce ${entry.name}" title="Hear pronunciation">🔊</button>
-        </div>
-        <div class="mn">${entry.meaning}</div>
-        ${noteHtml}
-        <span class="${tagClass(entry.tag)}">${entry.tag}</span>
-      </div>`;
-  }
-
-  function slugify(name) {
-    return name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  }
-
-  // Fallback for any name that doesn't have a pre-recorded clip yet (e.g. a
-  // freshly suggested name) — uses the visitor's own browser voice, preferring
-  // an Indian-English one if their device happens to have one installed.
-  function speakFallback(name) {
-    if (!("speechSynthesis" in window)) return;
-    const voices = window.speechSynthesis.getVoices();
-    const indianVoice =
-      voices.find((v) => v.lang === "en-IN") ||
-      voices.find((v) => /india/i.test(v.name));
-    const utter = new SpeechSynthesisUtterance(name);
-    if (indianVoice) utter.voice = indianVoice;
-    utter.rate = 0.85;
-    window.speechSynthesis.speak(utter);
-  }
-
-  function playPronunciation(name, btn) {
-    const audio = new Audio(`assets/audio/${slugify(name)}.m4a`);
-    btn.classList.add("playing");
-    const stop = () => btn.classList.remove("playing");
-    audio.addEventListener("ended", stop);
-    audio.addEventListener("error", () => {
-      stop();
-      speakFallback(name);
-    });
-    audio.play().catch(() => {
-      stop();
-      speakFallback(name);
-    });
-  }
-
-  // Event delegation: survives listEl being re-rendered on every search/filter.
-  listEl.addEventListener("click", (e) => {
-    const btn = e.target.closest(".pronounce-btn");
-    if (!btn) return;
-    playPronunciation(btn.dataset.name, btn);
-  });
-
-  function matchesQuery(entry) {
-    if (!query) return true;
-    const q = query.toLowerCase();
-    return entry.name.toLowerCase().includes(q) || entry.meaning.toLowerCase().includes(q);
-  }
-
-  function renderRashi(rashi) {
-    const boys = rashi.boys.filter(matchesQuery);
-    const girls = rashi.girls.filter(matchesQuery);
-
-    const showBoys = activeGender === "both" || activeGender === "boy";
-    const showGirls = activeGender === "both" || activeGender === "girl";
-
-    let bodyHtml = `<div class="letters-hint">Starting sounds: ${rashi.letters
-      .map((l) => `<span class="chip">${l}</span>`)
-      .join(" ")}</div>`;
-
-    if (showBoys) {
-      bodyHtml += `<div class="name-group"><h4>Boy names</h4>`;
-      bodyHtml += boys.length
-        ? `<div class="name-cards">${boys.map(nameCard).join("")}</div>`
-        : `<div class="empty-state">No boy names yet for ${rashi.name} — be the first to suggest one!</div>`;
-      bodyHtml += `</div>`;
-    }
-    if (showGirls) {
-      bodyHtml += `<div class="name-group"><h4>Girl names</h4>`;
-      bodyHtml += girls.length
-        ? `<div class="name-cards">${girls.map(nameCard).join("")}</div>`
-        : `<div class="empty-state">No girl names yet for ${rashi.name} — be the first to suggest one!</div>`;
-      bodyHtml += `</div>`;
-    }
-
-    const totalShown = (showBoys ? boys.length : 0) + (showGirls ? girls.length : 0);
-
-    return { html: bodyHtml, totalShown };
-  }
-
-  function render() {
-    listEl.innerHTML = "";
-    data.rashis.forEach((rashi, idx) => {
-      const { html, totalShown } = renderRashi(rashi);
-      if (query && totalShown === 0) return; // hide whole card if searching and no matches
-
-      const isOpen = openIds.has(rashi.id) || (query && totalShown > 0);
-      const card = document.createElement("div");
-      card.className = "rashi-card" + (isOpen ? " open" : "");
-      card.innerHTML = `
-        <button class="rashi-head" aria-expanded="${isOpen ? "true" : "false"}">
-          <span class="rashi-symbol" role="img" aria-label="${rashi.animalName}" title="${rashi.animalName} (${rashi.zodiac} ${rashi.symbol})">${rashi.animal}</span>
-          <span class="rashi-titles">
-            <span class="name">${rashi.name} <span style="color:var(--ink-soft); font-weight:600;">· ${rashi.gujarati}</span></span>
-            <span class="meta">${rashi.animalName} enclosure · ${rashi.zodiac} sun-sign, for reference — Rashi is set by the Moon</span>
-          </span>
-          <span class="rashi-chevron">⌄</span>
-        </button>
-        <div class="rashi-body">${html}</div>
-      `;
-      const head = card.querySelector(".rashi-head");
-      head.addEventListener("click", () => {
-        const nowOpen = card.classList.toggle("open");
-        head.setAttribute("aria-expanded", nowOpen ? "true" : "false");
-        if (nowOpen) openIds.add(rashi.id);
-        else openIds.delete(rashi.id);
-      });
-      listEl.appendChild(card);
-    });
-
-    if (query && listEl.children.length === 0) {
-      listEl.innerHTML = '<p class="empty-state">No names match your search yet — try another spelling, or suggest one!</p>';
-    }
-  }
-
-  searchInput?.addEventListener("input", (e) => {
-    query = e.target.value.trim();
-    render();
-  });
-
-  genderButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      genderButtons.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeGender = btn.dataset.gender;
-      render();
-    });
-  });
-
-  render();
+function speak(name, btn) {
+  const synth = speechSynthesis, voices = synth.getVoices();
+  const u = new SpeechSynthesisUtterance(name);
+  // Hindi first: it says Indian names far better than an English voice.
+  u.voice = voices.find((v) => /^hi/i.test(v.lang)) || voices.find((v) => /^gu/i.test(v.lang)) || voices.find((v) => /en[-_]IN/i.test(v.lang)) || null;
+  u.lang = u.voice ? u.voice.lang : "hi-IN";
+  u.rate = 0.85;
+  btn.classList.add("on");
+  u.onend = u.onerror = () => btn.classList.remove("on");
+  synth.cancel();
+  synth.speak(u);
 }
 
-document.addEventListener("DOMContentLoaded", initNamesDirectory);
+const notice = (key, title, text, btn = "") => `<div class="card narrow notice">${actor(key)}<h2>${title}</h2><p style="margin-top:8px">${text}</p>${btn && `<div class="btns" style="margin-top:20px">${btn}</div>`}</div>`;
+const fits = (n, who) => who === "All" || n.for === who || n.for === "Either";
+const byHearts = (a, b) => (b.hearts || 0) - (a.hearts || 0) || a.name.localeCompare(b.name);
+
+// ---------------- home ----------------
+function initHome() {
+  const el = $("#countdown");
+  if (el) {
+    const [y, m, d] = el.dataset.due.split("-").map(Number), now = new Date();
+    const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+    el.innerHTML = days > 1 ? `<b>${days}</b> days to go` : days === 1 ? "<b>1</b> day to go" : "Any moment now!";
+  }
+  const latest = $("#latest");
+  if (!latest) return;
+  if (!API) { latest.innerHTML = `<p class="none">The gates open very soon.</p>`; return; }
+  loadNames().then((list) => {
+    NAMES = list;
+    latest.innerHTML = list.length ? `<div class="names">${list.slice(-6).reverse().map((n) => nameHTML(n, true)).join("")}</div>` : `<p class="none">No names yet. Yours could be the very first!</p>`;
+  }).catch(() => { latest.innerHTML = `<p class="none">The names couldn’t load. Please refresh the page.</p>`; });
+}
+
+// ---------------- the name zoo ----------------
+const HABITATS = {
+  ram: ["#cdeaf6", "#a9cf8d"], bull: ["#ffe3b0", "#c9b26a"], monkey: ["#bfe8c4", "#5fa354"], crab: ["#aee3f2", "#f6dda6"], lion: ["#ffd79a", "#dcae5c"], peacock: ["#d7ccf5", "#7fb872"],
+  flamingo: ["#ffd9d2", "#7cc7d6"], scorpion: ["#ffd0a6", "#e2a765"], horse: ["#c8e8fb", "#86bf68"], crocodile: ["#d5efbf", "#6d9f78"], elephant: ["#ffe9b8", "#93bd6a"], fish: ["#d3f1fa", "#f3dfae"], owl: ["#c9c4ee", "#6f8f77"],
+};
+const LOST = { id: "sorting", name: "Still sorting", guj: "", animal: "owl", letters: [["?", ""]] };
+const FENCE = `<svg class="fence" viewBox="0 0 300 110" preserveAspectRatio="none"><path d="M0 34 H300 M0 70 H300" stroke="#d9a066" stroke-width="10"/>${[8, 56, 104, 152, 200, 248, 292].map((x) => `<path d="M${x - 10} 110 V22 L${x} 8 L${x + 10} 22 V110 Z" fill="#e6b27a" stroke="#b9793f" stroke-width="3"/>`).join("")}</svg>`;
+
+function initNames() {
+  const box = $("#pens");
+  if (!box) return;
+  const dlg = $("#den"), search = $("#search"), summary = $("#summary");
+  let who = "All", open = null, state = API ? "loading" : "off";
+  const pens = () => (NAMES.some((n) => !n.home) ? [...RASHIS, LOST] : RASHIS);
+  const inPen = (r, w) => NAMES.filter((n) => (r === LOST ? !n.home : n.home === r) && fits(n, w)).sort(byHearts);
+
+  function draw() {
+    summary.textContent = { off: "The gates open very soon.", loading: "Counting everyone in…", error: "The names couldn’t load. Please refresh the page." }[state] ||
+      (NAMES.length ? `${NAMES.length} ${NAMES.length === 1 ? "name" : "names"} so far. Tap an enclosure to wake it up.` : "It’s empty, and ready for your ideas.");
+    const q = search.value.trim().toLowerCase();
+    if (q && state === "ready") {
+      const hits = NAMES.filter((n) => fits(n, who) && (n.name + " " + n.meaning + " " + n.by).toLowerCase().includes(q)).sort(byHearts);
+      box.className = "";
+      box.innerHTML = hits.length ? `<div class="card"><div class="names">${hits.map((n) => nameHTML(n, true)).join("")}</div></div>` : notice("koala", "Nobody by that name", "Try another spelling, or suggest it.", `<a class="btn" href="suggest.html">Suggest a name</a>`);
+      return;
+    }
+    box.className = "pens";
+    box.innerHTML = pens().map((r) => {
+      const [sky, ground] = HABITATS[r.animal], count = inPen(r, who).length;
+      return `<button type="button" class="pen asleep" data-id="${r.id}" style="--sky:${sky};--ground:${ground}" aria-label="${r.name}, ${count} ${count === 1 ? "name" : "names"}">
+        <span class="resident">${characterSVG(r.animal)}<span class="zzz"><i>z</i><i>z</i><i>z</i></span></span>${FENCE}
+        ${state === "ready" ? `<span class="count${count ? "" : " zero"}">${count}</span>` : ""}<span class="board"><b>${r.name}</b><span>${r.letters.map(([l]) => l).join("  ")}</span></span></button>`;
+    }).join("");
+  }
+
+  function fill(r) {
+    const [sky, ground] = HABITATS[r.animal];
+    const list = (w, title) => { const l = inPen(r, w); return `<h3>${title}</h3>${l.length ? `<div class="names">${l.map((n) => nameHTML(n)).join("")}</div>` : `<p class="none">No ${title.toLowerCase()} here yet.</p>`}`; };
+    dlg.innerHTML = `<button type="button" class="close" aria-label="Close">✕</button>
+      <div class="den" style="--sky:${sky};--ground:${ground}">${actor(r.animal)}<div class="title"><h2 id="den-title">${r.name} <span lang="gu">${r.guj}</span></h2><p>${r === LOST ? "Letters that aren’t on our chart" : r.letters.map(([l, en]) => `${l} ${en}`).join(" · ")}</p></div></div>
+      <div class="den-body">${who !== "Girl" ? list("Boy", "Boy names") : ""}${who !== "Boy" ? list("Girl", "Girl names") : ""}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
+  }
+  function wake(r) {
+    open = r;
+    fill(r);
+    if (!dlg.open) dlg.showModal();
+    history.replaceState(null, "", `#${r.id}`);
+    setTimeout(() => react($(".den .actor", dlg)), 350);
+  }
+
+  box.addEventListener("click", (e) => { const p = e.target.closest(".pen"); if (p) wake(pens().find((r) => r.id === p.dataset.id)); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest(".close")) dlg.close(); });
+  dlg.addEventListener("close", () => { open = null; history.replaceState(null, "", location.pathname + location.search); draw(); });
+  search.addEventListener("input", draw);
+  $$(".seg button").forEach((b) => b.addEventListener("click", () => {
+    who = b.dataset.who;
+    $$(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+    draw();
+  }));
+
+  draw();
+  const linked = () => { const r = pens().find((p) => p.id === location.hash.slice(1)); if (r) wake(r); };
+  addEventListener("hashchange", linked);
+  if (!API) return linked();
+  loadNames().then((l) => { NAMES = l; state = "ready"; }).catch(() => { state = "error"; }).finally(() => { draw(); open ? fill(open) : linked(); });
+}
+
+// ---------------- suggest a name ----------------
+function initSuggest() {
+  const form = $("#suggest");
+  if (!form) return;
+  const star = $(".star"), sign = $(".sign"), sounds = $("#sounds"), error = $("#error"), btn = $("button[type=submit]", form), done = $("#done");
+  let letters = [], shown = "", home = null;
+
+  function show(key) {
+    if (key === shown) return;
+    shown = key;
+    star.innerHTML = characterSVG(key);
+    star.dataset.key = key;
+    star.classList.remove("in"); void star.offsetWidth; star.classList.add("in");
+  }
+  function chosen() { return form.sound?.value || $("input:checked", sounds)?.value || letters[0] || ""; }
+  function update() {
+    const name = form.name.value.trim(), next = startingLetters(name);
+    if (next.join() !== letters.join()) {
+      letters = next;
+      sounds.hidden = letters.length < 2;
+      $(".picks", sounds).innerHTML = letters.length < 2 ? "" : letters.map((l, i) => `<label><input type="radio" name="sound" value="${l}" ${i ? "" : "checked"}><span><big>${l}</big>${SOUND_HINTS[l]}</span></label>`).join("");
+    }
+    const l = chosen();
+    home = LETTER_TO_RASHI[l] || null;
+    show(home ? home.animal : "panda");
+    sign.style.setProperty("--fs", name.length > 22 ? "1.15rem" : name.length > 13 ? "1.45rem" : "1.9rem");
+    sign.innerHTML = !name ? `<b>Which name?</b><span>Type it below and meet its animal</span>` :
+      `<b>${esc(name)}</b><span>${home ? `starts with ${l}, so it lives in ${home.name}` : "isn’t on our chart, so we’ll sort it by hand"}</span>`;
+  }
+  form.addEventListener("input", (e) => { if (["name", "sound"].includes(e.target.name)) update(); });
+  star.addEventListener("click", () => react(star));
+  update();
+  if (!API) { btn.disabled = true; btn.textContent = "Opening very soon"; }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.hidden = true;
+    const label = btn.textContent;
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      const name = form.name.value.trim();
+      const r = await send({ name, for: form.for.value, letter: chosen(), rashi: home ? home.name : "", meaning: form.meaning.value, by: form.by.value, website: form.website.value });
+      if (!r.ok) throw new Error(r.error);
+      react(star);
+      if (!r.duplicate) confetti();
+      $("h2", done).textContent = r.duplicate ? "Great minds think alike!" : "Thank you!";
+      $("p", done).textContent = r.duplicate ? `${name} is already in the zoo. Give it a heart there.` : home ? `${name} has moved in with our ${home.name} family.` : `${name} is in. We’ll find its Rashi ourselves.`;
+      $("a", done).href = `names.html#${home ? home.id : "sorting"}`;
+      form.hidden = true; done.hidden = false;
+      $("h2", done).focus();
+    } catch (err) {
+      error.textContent = err instanceof TypeError || err instanceof SyntaxError || !err.message ? "That didn’t send. Check your connection and try again." : err.message;
+      error.hidden = false;
+    }
+    btn.disabled = false; btn.textContent = label;
+  });
+  $("#again").addEventListener("click", () => {
+    const by = form.by.value;
+    form.reset(); form.by.value = by;
+    done.hidden = true; form.hidden = false;
+    update(); form.name.focus();
+  });
+}
+
+function confetti() {
+  if (CALM) return;
+  const colors = ["#ffb52e", "#e8506e", "#5fa04e", "#4fb3d9", "#8e6fc0"], y0 = Math.min(innerHeight * 0.45, 360);
+  for (let i = 0; i < 90; i++) {
+    const el = document.createElement("i"), a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 300;
+    el.className = "confetti";
+    el.style.cssText = `left:50%;top:${y0}px;width:${7 + Math.random() * 7}px;height:${10 + Math.random() * 9}px;background:${colors[i % 5]}`;
+    document.body.append(el);
+    el.animate([{ transform: "scale(.4)" }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d - 170}px) rotate(${Math.random() * 500}deg)`, offset: 0.35, easing: "ease-in" }, { transform: `translate(${Math.cos(a) * d * 1.25}px,${innerHeight}px) rotate(${Math.random() * 1400}deg)`, opacity: 0.6 }], { duration: 1900 + Math.random() * 1300, easing: "cubic-bezier(.1,.7,.3,1)" }).onfinish = () => el.remove();
+  }
+}
+
+// ---------------- share ----------------
+function initShare() {
+  const copy = $("#copy");
+  if (!copy) return;
+  const url = $("#link").href, text = "Help us name Baby Shah! Suggest a name here:";
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(url); copy.textContent = "Copied!"; }
+    catch { getSelection().selectAllChildren($("#link")); copy.textContent = "Press copy"; }
+    setTimeout(() => { copy.textContent = "Copy link"; }, 2000);
+  });
+  $("#whatsapp").href = `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+  const more = $("#more");
+  if (navigator.share) { more.hidden = false; more.addEventListener("click", () => navigator.share({ title: "Name Baby Shah", text, url }).catch(() => {})); }
+}
+
+// ---------------- start ----------------
+$(".nav-toggle")?.addEventListener("click", (e) => e.target.setAttribute("aria-expanded", $(".nav").classList.toggle("open")));
+$$("[data-actor]").forEach((el) => { el.outerHTML = actor(el.dataset.actor); });
+$$("[data-art]").forEach((el) => { el.innerHTML = characterSVG(el.dataset.art); });
+buildWorld();
+initHome(); initNames(); initSuggest(); initShare();

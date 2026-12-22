@@ -1,0 +1,80 @@
+/* =========================================================
+   How the characters move. Everyone stays in place: only their parts move.
+   Pivot points are set in characters.js; angles (--a) and speeds (--d) too.
+   ========================================================= */
+.zoo-svg { display: block; width: 100%; height: auto; overflow: visible; transform-origin: 50% 100%; }
+.zoo-svg .eyes-open { transform: translate(var(--lx, 0px), var(--ly, 0px)); }
+.zoo-svg .eyes-shut { display: none; }
+
+.rock    { animation: rock var(--d, 3s) ease-in-out infinite; }
+.puff    { animation: puff 3.2s ease-in-out infinite; }
+.blink   { animation: blink 4.8s infinite; }
+.nod     { animation: nod 4.6s ease-in-out infinite; }
+.snap    { animation: snap 2.4s ease-in-out infinite; }
+.jaw     { animation: jaw 4.2s ease-in-out infinite; }
+.fan     { animation: fan 8s cubic-bezier(.3, 1.4, .5, 1) infinite; }
+.peek    { animation: peek 6.5s ease-in-out infinite; }
+.faceturn{ animation: faceturn 6s ease-in-out infinite; }
+.flutter { animation: flutter .55s ease-in-out infinite alternate; }
+.swing   { animation: swing 2.8s ease-in-out infinite; }
+.graze   { animation: graze 6s ease-in-out infinite; }
+.munch   { animation: munch .7s ease-in-out infinite; }
+.yawn    { animation: yawn 7s ease-in-out infinite; }
+.bob     { animation: bob var(--d, 2.5s) ease-in-out infinite; }
+.bubble  { animation: bubble 2.8s ease-in infinite; animation-delay: calc(var(--i) * -.7s); }
+.spray path { opacity: 0; transform-box: fill-box; }
+.spraying .spray path { animation: drop .75s ease-out 2; animation-delay: calc(.55s + var(--i) * .08s); }
+
+@keyframes rock     { 0%, 100% { transform: rotate(calc(var(--a) * -1)); } 50% { transform: rotate(var(--a)); } }
+@keyframes puff     { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.018, 1.03); } }
+@keyframes blink    { 0%, 44%, 48%, 92%, 100% { transform: scaleY(1); } 46%, 96% { transform: scaleY(.08); } }
+@keyframes nod      { 0%, 55%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 78% { transform: rotate(5deg); } }
+@keyframes snap     { 0%, 58%, 74%, 100% { transform: rotate(0); } 50%, 66% { transform: rotate(-20deg); } }
+@keyframes jaw      { 0%, 45%, 72%, 100% { transform: rotate(0); } 56%, 64% { transform: rotate(17deg); } }
+@keyframes fan      { 0%, 8%, 100% { transform: scale(.22, .86); } 22%, 86% { transform: scale(1); } }
+@keyframes peek     { 0%, 58%, 88%, 100% { transform: translateX(0); } 66%, 78% { transform: translateX(44px); } }
+@keyframes faceturn { 0%, 28%, 100% { transform: translateX(0); } 38%, 56% { transform: translateX(-9px) scaleX(.94); } 68%, 86% { transform: translateX(9px) scaleX(.94); } }
+@keyframes flutter  { from { transform: scaleX(1); } to { transform: scaleX(.42); } }
+@keyframes swing    { 0%, 100% { transform: rotate(13deg); } 50% { transform: rotate(-13deg); } }
+@keyframes graze    { 0%, 100% { transform: rotate(3deg); } 35%, 65% { transform: rotate(-7deg); } }
+@keyframes munch    { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2.5px); } }
+@keyframes yawn     { 0%, 55%, 80%, 100% { transform: translateY(0); } 62%, 73% { transform: translateY(-9px); } }
+@keyframes bob      { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(var(--h)); } }
+@keyframes bubble   { 0% { transform: translateY(20px); opacity: 0; } 25% { opacity: .9; } 100% { transform: translateY(-80px); opacity: 0; } }
+@keyframes drop     { 0% { opacity: 0; transform: translateY(8px) scale(.5); } 35% { opacity: 1; transform: translateY(-22px); } 100% { opacity: 0; transform: translateY(46px); } }
+
+/* ---- asleep: eyes closed, only breathing ---- */
+.asleep .zoo-svg g, .asleep .zoo-svg circle { animation: none; }
+.asleep .zoo-svg .puff { animation: puff 4.6s ease-in-out infinite; }
+.asleep .zoo-svg .eyes-open { display: none; }
+.asleep .zoo-svg .eyes-shut { display: inline; }
+.asleep .zoo-svg .fan { transform: scale(.6, .9); }
+.asleep .zoo-svg .bubble { opacity: 0; }
+.asleep .z-monkeyswing .swing { animation: swing 6s ease-in-out infinite; }
+.zzz { position: absolute; left: 62%; top: 4%; display: none; pointer-events: none; font: 700 1rem var(--font-display); color: var(--zzz, #6d5a86); }
+.asleep .zzz { display: block; }
+.zzz i { position: absolute; font-style: normal; opacity: 0; animation: zzz 3.6s ease-out infinite; }
+.zzz i:nth-child(2) { animation-delay: 1.2s; font-size: 1.25em; }
+.zzz i:nth-child(3) { animation-delay: 2.4s; font-size: 1.5em; }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 8px) scale(.6); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(20px, -34px) scale(1.1) rotate(12deg); } }
+
+/* ---- tapped: a happy hop, and each one shows off its own trick ---- */
+.react .zoo-svg { animation: hop .95s cubic-bezier(.3, .7, .3, 1); }
+.react .flutter { animation-duration: .16s; }
+.react .snap { animation-duration: .5s; }
+.react .jaw { animation-duration: .5s; }
+.react .yawn { animation-duration: .95s; }
+.react .faceturn { animation-duration: 1s; }
+.react .peek { animation: hide .95s ease-in-out; }
+.react .fan { animation: showoff .95s ease-in-out; }
+.react .z-monkeyswing, .react .z-fish, .react .z-butterfly, .react .z-bee { animation: none; }
+.react .swing { animation-duration: .95s; }
+.react .bob { animation-duration: .5s; }
+@keyframes hop { 0%, 100% { transform: none; } 14% { transform: scale(1.1, .86); } 42% { transform: translateY(-15%) scale(.95, 1.07) rotate(-3deg); } 70% { transform: scale(1.08, .9); } 84% { transform: translateY(-3%); } }
+@keyframes hide { 0%, 100% { transform: none; } 25%, 70% { transform: translateX(52px); } }
+@keyframes showoff { 0%, 100% { transform: scale(1); } 30% { transform: scale(.3, .8); } 65% { transform: scale(1.14); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .zoo-svg, .zoo-svg *, .zzz i { animation: none !important; }
+  .asleep .zzz i:first-child { opacity: 1; }
+}
