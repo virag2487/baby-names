@@ -18,6 +18,15 @@ const RASHIS = [
   { id: "meen",     name: "Meen",     guj: "મીન",     zodiac: "Pisces",      animal: "fish",      letters: [["द", "Da"], ["च", "Cha"], ["थ", "Tha"], ["झ", "Jha"]] },
 ];
 
+// The Moon's Rashi around the due date, worked out for January 2027 (Lahiri, Pacific time).
+// Whatever day it is, the moment of birth counts, not the time zone. Empty this list to stop highlighting.
+const LIKELY = [
+  { id: "makar", when: "by January 10, 3 pm" },
+  { id: "kumbh", when: "January 10, 3 pm to January 13, 2 am" },
+  { id: "meen",  when: "January 13, 2 am to January 15, 10 am" },
+  { id: "mesh",  when: "January 15, 10 am to January 17, 3 pm" },
+].map((l) => Object.assign(RASHIS.find((r) => r.id === l.id), { when: l.when }));
+
 const LETTER_TO_RASHI = {};
 RASHIS.forEach((r) => r.letters.forEach(([l]) => { LETTER_TO_RASHI[l] = r; }));
 
@@ -82,4 +91,4 @@ function rashiFor(row) {
   return LETTER_TO_RASHI[startingLetters(row.name)[0]] || null;
 }
 
-if (typeof module !== "undefined") module.exports = { RASHIS, startingLetters, rashiFor, LETTER_TO_RASHI };
+if (typeof module !== "undefined") module.exports = { RASHIS, LIKELY, startingLetters, rashiFor, LETTER_TO_RASHI };

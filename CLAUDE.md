@@ -25,6 +25,8 @@ Nav and head are repeated in all four pages. Bump `?v=N` in all four when any CS
   ambiguous the form asks. A Rashi typed in the sheet always wins.
 - **Everything from the sheet was typed by strangers.** Pass it through `esc()` before `innerHTML`.
 - **No names in the repo.** The sheet is the only source.
+- Four "most likely" Rashis for January 10 to 15, 2027 are highlighted from `LIKELY` in `rashi.js`. Empty the list to turn that off; the January dates are also written in `index.html` and `main.js`. Other Rashis must always stay welcome.
+- The mute button controls both the background tune and the animal sounds. Music can only start after a tap.
 - Hearts: unlimited names per person, one heart per name per device.
 - Every animation needs to respect `prefers-reduced-motion`.
 

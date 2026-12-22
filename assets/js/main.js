@@ -212,7 +212,10 @@ function speak(name, btn) {
   u.lang = u.voice ? u.voice.lang : "hi-IN";
   u.rate = 0.85;
   btn.classList.add("on");
-  u.onend = u.onerror = () => btn.classList.remove("on");
+  const finished = () => { btn.classList.remove("on"); zooSound.lower(false); };
+  u.onend = u.onerror = finished;
+  setTimeout(finished, 5000); // some phones never report the end
+  zooSound.lower(true);
   synth.cancel();
   zooSound.hush();
   synth.speak(u);
@@ -221,6 +224,16 @@ function speak(name, btn) {
 const notice = (key, title, text, btn = "") => `<div class="card narrow notice">${actor(key)}<h2>${title}</h2><p style="margin-top:8px">${text}</p>${btn && `<div class="btns" style="margin-top:20px">${btn}</div>`}</div>`;
 const fits = (n, who) => who === "All" || n.for === who || n.for === "Either";
 const byHearts = (a, b) => (b.hearts || 0) - (a.hearts || 0) || a.name.localeCompare(b.name);
+
+// ---------------- the four likely Rashis ----------------
+const lettersOf = (r) => r.letters.map(([l]) => l).filter((l) => l !== "ष").join(" ");
+const englishOf = (r) => [...new Set(r.letters.map(([, en]) => en.replace(/^(\w+) \(hard\)$/, "hard\u00a0$1")))].filter(Boolean).join(", ");
+function initLikely() {
+  $$("[data-likely]").forEach((el) => {
+    if (!LIKELY.length) { el.closest("section, .likely-box").hidden = true; return; }
+    el.innerHTML = LIKELY.map((r) => `<a class="likely" href="names.html#${r.id}"><span class="face">${characterSVG(r.animal)}</span><b>${r.name}</b><big>${lettersOf(r)}</big><span>${englishOf(r)}</span></a>`).join("");
+  });
+}
 
 // ---------------- home ----------------
 function initHome() {
@@ -268,13 +281,16 @@ function initNames() {
       return;
     }
     box.className = "pens";
-    box.innerHTML = pens().map((r) => {
+    const card = (r) => {
       const [sky, ground] = HABITATS[r.animal], count = inPen(r, who).length;
       // Awake once it has a name to look after.
-      return `<button type="button" class="pen${count ? "" : " asleep"}" data-id="${r.id}" style="--sky:${sky};--ground:${ground}" aria-label="${r.name}, ${count} ${count === 1 ? "name" : "names"}">
+      return `<button type="button" class="pen${count ? "" : " asleep"}${LIKELY.includes(r) ? " lucky" : ""}" data-id="${r.id}" style="--sky:${sky};--ground:${ground}" aria-label="${r.name}, ${count} ${count === 1 ? "name" : "names"}${LIKELY.includes(r) ? ", most likely" : ""}">
         <span class="resident">${characterSVG(r.animal)}<span class="zzz"><i>z</i><i>z</i><i>z</i></span></span>${FENCE}
-        ${state === "ready" ? `<span class="count${count ? "" : " zero"}">${count}</span>` : ""}<span class="board"><b>${r.name}</b><span>${r.letters.map(([l]) => l).join("  ")}</span></span></button>`;
-    }).join("");
+        ${state === "ready" ? `<span class="count${count ? "" : " zero"}">${count}</span>` : ""}<span class="board"><b>${r.name}</b><span>${lettersOf(r)}</span><small>${englishOf(r)}</small></span></button>`;
+    };
+    const rest = pens().filter((r) => !LIKELY.includes(r)).map(card).join("");
+    box.innerHTML = !LIKELY.length ? rest : `<div class="pens-head"><h2>Most likely Rashis</h2><p>If the baby comes between January 10 and 15, it will be one of these four. We’d love lots of names here.</p></div>${LIKELY.map(card).join("")}
+      <div class="pens-head"><h2>Just in case</h2><p>Babies choose their own birthday, so names for these are very welcome too.</p></div>${rest}`;
   }
 
   function fill(r) {
@@ -284,7 +300,7 @@ function initNames() {
     const focused = dlg.contains(document.activeElement);
     dlg.innerHTML = `<button type="button" class="close" aria-label="Close">✕</button>
       <div class="den" style="--sky:${sky};--ground:${ground}">${actor(r.animal)}<div class="title"><h2 id="den-title">${r.name} <span lang="gu">${r.guj}</span></h2><p>${r === LOST ? "Letters that aren’t on our chart" : r.letters.map(([l, en]) => `${l} ${en}`).join(" · ")}</p></div></div>
-      <div class="den-body">${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
+      <div class="den-body">${r.when ? `<p class="when"><b>One of our most likely Rashis</b>If the baby comes ${r.when}, Pacific time.</p>` : ""}${lists}<div class="btns"><a class="btn" href="suggest.html">Suggest a name</a></div></div>`;
     if (focused) $(".close", dlg).focus();
   }
   // iPhones before iOS 15.4 have no dialog support, so open and close it by hand there.
@@ -352,7 +368,7 @@ function initSuggest() {
     show(home ? home.animal : "panda");
     sign.style.setProperty("--fs", name.length > 22 ? "1.15rem" : name.length > 13 ? "1.45rem" : "1.9rem");
     sign.innerHTML = !name ? `<b>Which name?</b><span>Type it below and meet its animal</span>` :
-      `<b>${esc(name)}</b><span>${home ? `starts with ${l}, so it lives in ${home.name}` : "isn’t on our chart, so we’ll sort it by hand"}</span>`;
+      `<b>${esc(name)}</b><span>${home ? `starts with ${l}, so it lives in ${home.name}${LIKELY.includes(home) ? ", one of our most likely Rashis!" : ""}` : "isn’t on our chart, so we’ll sort it by hand"}</span>`;
   }
   form.addEventListener("input", (e) => {
     if (e.target.name === "sound") picked = typedName().slice(0, 3).toLowerCase();
@@ -379,7 +395,7 @@ function initSuggest() {
       react(star);
       if (!r.duplicate) confetti();
       $("h2", done).textContent = twin ? "Great minds think alike!" : "Thank you!";
-      $("p", done).textContent = twin ? `${name} is already in the zoo. Give it a heart there.` : r.duplicate ? `We already have ${name} on our list.` : home ? `${name} has moved in with our ${home.name} family.` : `${name} is in. We’ll find its Rashi ourselves.`;
+      $("p", done).textContent = twin ? `${name} is already in the zoo. Give it a heart there.` : r.duplicate ? `We already have ${name} on our list.` : home ? `${name} has moved in with our ${home.name} family. ${LIKELY.includes(home) ? "That’s one of our most likely Rashis!" : "It’ll be ready if the baby surprises us."}` : `${name} is in. We’ll find its Rashi ourselves.`;
       const place = twin ? twin.home : home;
       $("a", done).textContent = r.duplicate && !twin ? "Visit the zoo" : "See it in the zoo";
       $("a", done).href = r.duplicate && !twin ? "names.html" : `names.html#${place ? place.id : "sorting"}`;
@@ -416,7 +432,7 @@ function confetti() {
 function initShare() {
   const copy = $("#copy");
   if (!copy) return;
-  const url = $("#link").href, text = "Help us name Baby Shah! Suggest a name here:";
+  const url = $("#link").href, text = `Help us name Baby Shah! Any name is welcome.${LIKELY.length ? ` The most likely starting letters are ${LIKELY.map(englishOf).join(", ")}.` : ""} Suggest one here:`;
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(url); copy.textContent = "Copied!"; }
     catch { getSelection().selectAllChildren($("#link")); copy.textContent = "Link selected, now copy it"; }
@@ -432,10 +448,10 @@ function initMute() {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "mute";
-  b.setAttribute("aria-label", "Animal sounds");
+  b.setAttribute("aria-label", "Music and animal sounds");
   const draw = () => {
     b.setAttribute("aria-pressed", !zooSound.quiet);
-    b.title = zooSound.quiet ? "Turn animal sounds on" : "Turn animal sounds off";
+    b.title = zooSound.quiet ? "Turn music and sounds on" : "Turn music and sounds off";
     b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.500 v5 h3.500 L12 18.500 v-13 L7.500 9.500 Z ${zooSound.quiet ? "M16 9.500 l5 5 M21 9.500 l-5 5" : "M15.500 9 q2 3 0 6 M18.500 6.500 q4 5.500 0 11"}"/></svg>`;
   };
   b.addEventListener("click", () => { zooSound.quiet = !zooSound.quiet; draw(); });
@@ -454,4 +470,4 @@ addEventListener("keydown", (e) => {
 $$("[data-actor]").forEach((el) => { el.outerHTML = actor(el.dataset.actor); });
 $$("[data-art]").forEach((el) => { el.innerHTML = characterSVG(el.dataset.art); });
 buildWorld();
-initMute(); initHome(); initNames(); initSuggest(); initShare();
+initMute(); initLikely(); initHome(); initNames(); initSuggest(); initShare();

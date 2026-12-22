@@ -1,5 +1,5 @@
 // =========================================================
-// Animal sounds, made in code (no recordings, nothing to download).
+// Animal sounds and the background tune, made in code (no recordings, nothing to download).
 // Each recipe is built from two parts: voice() for calls and hiss() for
 // clicks, crunches and splashes. Times are in seconds, pitches in Hz.
 // =========================================================
@@ -102,25 +102,100 @@ const zooSound = (() => {
     return master;
   }
 
+  // ---- background tune: a soft music box over a slow bass, 32 bars, then round again ----
+  const NOTE = (n) => 440 * 2 ** (("C D EF G A B".indexOf(n[0]) + 12 * (+n[1] + 1) - 69) / 12);
+  const BEAT = 60 / 92 / 2; // one eighth note
+  const TUNE = [
+    ["C", "E5 - G5 - A5 G5 E5 -"], ["A", "C5 - E5 D5 - - C5 -"], ["F", "A4 - C5 - D5 C5 A4 -"], ["G", "D5 - - E5 D5 - - -"],
+    ["C", "E5 - G5 - A5 G5 E5 -"], ["A", "C5 - E5 G5 - - A5 -"], ["F", "G5 - E5 D5 C5 - A4 -"], ["C", "C5 - - - G4 - - -"],
+    ["F", "A5 - - G5 A5 - C6 -"], ["C", "G5 - E5 - G5 - - -"], ["F", "A5 - - G5 E5 - D5 -"], ["G", "D5 - E5 - G5 - - -"],
+    ["A", "C6 - A5 - G5 - E5 -"], ["F", "A5 - G5 - E5 - D5 -"], ["G", "D5 - E5 D5 - B4 D5 -"], ["C", "C5 - - - - - - -"],
+  ].map(([chord, line]) => [chord, line.split(" ")]);
+  const CHORDS = { C: ["C3", "G3", "E4", "G4"], A: ["A2", "E3", "C4", "E4"], F: ["F2", "C3", "A3", "C4"], G: ["G2", "D3", "B3", "D4"] };
+  const STEPS = TUNE.length * 8 * 2;
+
+  function pluck(c, out, t, f, g, long) {
+    [[1, 1, long], [2, 0.18, long * 0.5], [4, 0.12, 0.12]].forEach(([mult, lvl, len]) => {
+      const o = c.createOscillator(), e = c.createGain();
+      o.type = "sine"; o.frequency.value = f * mult;
+      e.gain.setValueAtTime(0, t);
+      e.gain.linearRampToValueAtTime(g * lvl, t + 0.006);
+      e.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(e); e.connect(out);
+      o.start(t); o.stop(t + len + 0.02);
+    });
+  }
+  function beat(c, out, step, t) {
+    const second = step >= STEPS / 2, [chord, line] = TUNE[(step >> 3) % TUNE.length], i = step % 8, n = line[i], low = CHORDS[chord];
+    if (n !== "-") {
+      pluck(c, out, t, NOTE(n), 0.3, 1.1);
+      if (second) pluck(c, out, t + BEAT * 1.5, NOTE(n) * 2, 0.05, 0.7); // a faint echo the second time round
+    }
+    if (i === 0) pluck(c, out, t, NOTE(low[0]), 0.34, 1.6);
+    if (i === 4) pluck(c, out, t, NOTE(low[1]), 0.22, 1.2);
+    if (i === 2 || i === 6) { pluck(c, out, t, NOTE(low[2]), 0.1, 0.5); pluck(c, out, t, NOTE(low[3]), 0.08, 0.5); }
+  }
+
+  const MUSIC = 0.34; // well below the animals
+  const music = { bus: null, timer: 0, step: 0, next: 0 };
+  function context() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!ctx && Ctx) ctx = new Ctx();
+    return ctx;
+  }
+  function startMusic() {
+    if (quiet || !context()) return;
+    if (ctx.state !== "running") ctx.resume();
+    if (music.timer) return;
+    try { music.step = +sessionStorage.getItem("tune") || 0; } catch { /* storage blocked */ }
+    music.bus = ctx.createGain();
+    music.bus.gain.setValueAtTime(0, ctx.currentTime);
+    music.bus.gain.linearRampToValueAtTime(MUSIC, ctx.currentTime + 1.5);
+    music.bus.connect(ctx.destination);
+    music.next = ctx.currentTime + 0.1;
+    const tick = () => {
+      if (ctx.state !== "running") return;
+      if (music.next < ctx.currentTime) music.next = ctx.currentTime + 0.05;
+      while (music.next < ctx.currentTime + 0.7) { beat(ctx, music.bus, music.step, music.next); music.step = (music.step + 1) % STEPS; music.next += BEAT; }
+    };
+    music.timer = setInterval(tick, 200);
+    tick();
+  }
+  function stopMusic() {
+    if (!music.timer) return;
+    clearInterval(music.timer);
+    music.timer = 0;
+    music.bus.gain.cancelScheduledValues(ctx.currentTime);
+    music.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+    try { sessionStorage.setItem("tune", music.step - (music.step % 8)); } catch { /* storage blocked */ }
+  }
+  // Browsers only allow music after a tap. The next page may carry on by itself, or wait for another tap.
+  document.addEventListener("click", (e) => { if (!e.target.closest(".mute")) startMusic(); });
+  document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (!quiet) ctx.resume(); });
+  addEventListener("pagehide", () => { if (music.timer) { stopMusic(); try { sessionStorage.setItem("carryOn", "1"); } catch { /* storage blocked */ } } });
+  addEventListener("pageshow", () => { try { if (sessionStorage.getItem("carryOn") && !quiet) startMusic(); } catch { /* storage blocked */ } });
+
   const hush = () => { if (last) last.gain.setTargetAtTime(0, ctx.currentTime, 0.02); last = null; };
   let quiet = false;
   try { quiet = localStorage.getItem("quiet") === "1"; } catch { /* storage blocked */ }
 
   return {
     render,
+    // For checking the tune without playing it.
+    renderTune(c, bars) { const g = c.createGain(); g.gain.value = MUSIC; g.connect(c.destination); for (let s = 0; s < bars * 8; s++) beat(c, g, s % STEPS, 0.05 + s * BEAT); },
     hush,
+    // Turns the music down while a name is being said.
+    lower(on) { if (music.timer) music.bus.gain.setTargetAtTime(on ? MUSIC * 0.15 : MUSIC, ctx.currentTime, 0.12); },
     get quiet() { return quiet; },
     set quiet(on) {
       quiet = on;
-      if (on) hush();
+      if (on) { hush(); stopMusic(); } else startMusic();
       try { localStorage.setItem("quiet", on ? "1" : "0"); } catch { /* storage blocked */ }
     },
     // Call from a tap: phones only allow sound that starts from one.
     play(key, wait = 0) {
       if (quiet) return;
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx || !RECIPES[key]) return;
-      ctx = ctx || new Ctx();
+      if (!RECIPES[key] || !context()) return;
       if (ctx.state !== "running") ctx.resume();
       hush(); // a new tap stops the previous animal
       last = render(ctx, key, wait);
