@@ -15,6 +15,7 @@ Decisions and what the family has already turned down: **PROJECT-CONTEXT.md**. R
 | `assets/js/characters.js` | All the animals, as SVG |
 | `assets/js/main.js` | The world, tapping, names, hearts, form, sharing |
 | `assets/css/zoo.css` / `style.css` | How characters move / everything else |
+| `assets/js/sounds.js` | Animal sounds, made in code. They play only on a tap; the mute choice is saved per device |
 | `backend/Code.gs` | Apps Script that lives inside the Google Sheet. `SETUP.md` explains it |
 
 Nav and head are repeated in all four pages. Bump `?v=N` in all four when any CSS or JS changes.
@@ -28,7 +29,7 @@ Nav and head are repeated in all four pages. Bump `?v=N` in all four when any CS
 - Every animation needs to respect `prefers-reduced-motion`.
 
 ## Adding an animal
-Add it to `ART` in `characters.js` (200 x 200, feet at y=186) and give it a sound in `SOUNDS`. Wrap moving parts in
+Add it to `ART` in `characters.js` (200 x 200, feet at y=186) and give it a word in `SOUNDS` and a recipe in `sounds.js`. Wrap moving parts in
 `part(class, pivotX, pivotY, svg)` and always use `eyes()`, which gives you blinking, looking and sleeping for free.
 Then place it with `actor("name", …)` in `buildWorld()`, or `<span data-actor="name">` in a page.
 

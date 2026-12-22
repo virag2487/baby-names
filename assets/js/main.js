@@ -1,6 +1,6 @@
 // =========================================================
 // Baby Shah's zoo: behaviour shared by every page.
-// Needs rashi.js (the chart), config.js (backend URL) and characters.js first.
+// Needs rashi.js (the chart), config.js (backend URL), characters.js and sounds.js first.
 // =========================================================
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
@@ -17,7 +17,7 @@ function actor(key, style = "", cls = "") {
 }
 
 function react(el) {
-  if (el.classList.contains("react")) return;
+  if (el.classList.contains("react")) return false;
   el.classList.remove("asleep");
   el.classList.add("react");
   const say = document.createElement("span");
@@ -27,7 +27,10 @@ function react(el) {
   if (el.dataset.key === "elephant") spray(el);
   setTimeout(() => el.classList.remove("react"), 1000);
   setTimeout(() => { say.remove(); syncSleep(); }, 1500);
+  return true;
 }
+// Only a tap makes a sound; characters that react by themselves stay silent.
+const tapped = (el) => { if (react(el)) zooSound.play(el.dataset.key); };
 
 function spray(el) {
   if (CALM) return;
@@ -39,7 +42,7 @@ function spray(el) {
 
 document.addEventListener("click", (e) => {
   const el = e.target.closest(".actor");
-  if (el) react(el);
+  if (el) tapped(el);
 });
 
 // ---------------- the world ----------------
@@ -211,6 +214,7 @@ function speak(name, btn) {
   btn.classList.add("on");
   u.onend = u.onerror = () => btn.classList.remove("on");
   synth.cancel();
+  zooSound.hush();
   synth.speak(u);
 }
 
@@ -294,7 +298,7 @@ function initNames() {
     setTimeout(() => { if (open) react($(".den .actor", dlg)); }, 350);
   }
 
-  box.addEventListener("click", (e) => { const p = e.target.closest(".pen"); if (p) wake(pens().find((r) => r.id === p.dataset.id)); });
+  box.addEventListener("click", (e) => { const p = e.target.closest(".pen"); if (!p) return; const r = pens().find((x) => x.id === p.dataset.id); wake(r); zooSound.play(r.animal, 0.35); });
   dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest(".close")) shut(); });
   dlg.addEventListener("close", () => {
     const id = open?.id;
@@ -354,7 +358,7 @@ function initSuggest() {
     if (e.target.name === "sound") picked = typedName().slice(0, 3).toLowerCase();
     if (["name", "sound"].includes(e.target.name)) update();
   });
-  star.addEventListener("click", () => react(star));
+  star.addEventListener("click", () => tapped(star));
   update();
   if (!API) { btn.disabled = true; btn.textContent = "Opening very soon"; }
 
@@ -423,6 +427,22 @@ function initShare() {
   if (navigator.share) { more.hidden = false; more.addEventListener("click", () => navigator.share({ title: "Name Baby Shah", text, url }).catch(() => {})); }
 }
 
+// ---------------- animal sounds on or off ----------------
+function initMute() {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "mute";
+  b.setAttribute("aria-label", "Animal sounds");
+  const draw = () => {
+    b.setAttribute("aria-pressed", !zooSound.quiet);
+    b.title = zooSound.quiet ? "Turn animal sounds on" : "Turn animal sounds off";
+    b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.500 v5 h3.500 L12 18.500 v-13 L7.500 9.500 Z ${zooSound.quiet ? "M16 9.500 l5 5 M21 9.500 l-5 5" : "M15.500 9 q2 3 0 6 M18.500 6.500 q4 5.500 0 11"}"/></svg>`;
+  };
+  b.addEventListener("click", () => { zooSound.quiet = !zooSound.quiet; draw(); });
+  draw();
+  $(".nav").append(b);
+}
+
 // ---------------- start ----------------
 $(".nav-toggle")?.addEventListener("click", (e) => e.target.setAttribute("aria-expanded", $(".nav").classList.toggle("open")));
 addEventListener("keydown", (e) => {
@@ -434,4 +454,4 @@ addEventListener("keydown", (e) => {
 $$("[data-actor]").forEach((el) => { el.outerHTML = actor(el.dataset.actor); });
 $$("[data-art]").forEach((el) => { el.innerHTML = characterSVG(el.dataset.art); });
 buildWorld();
-initHome(); initNames(); initSuggest(); initShare();
+initMute(); initHome(); initNames(); initSuggest(); initShare();

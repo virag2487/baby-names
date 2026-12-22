@@ -92,13 +92,17 @@ button { cursor: pointer; }
 .nav li a { display: block; padding: 8px 15px; border-radius: 999px; font-weight: 800; text-decoration: none; }
 .nav li a:hover { background: var(--cream); }
 .nav li a[aria-current] { background: var(--ink); color: #fff; }
+.brand { margin-right: auto; }
+.mute { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--cream); }
+.mute svg { width: 23px; height: 23px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .nav-toggle { display: none; border: 0; background: var(--cream); border-radius: 999px; padding: 9px 16px; font-weight: 800; }
 @media (max-width: 720px) {
-  .nav-toggle { display: block; }
+  .nav-toggle { display: block; order: 1; }
   .nav ul { display: none; position: absolute; top: calc(100% + 8px); right: 0; left: 0; flex-direction: column; background: var(--paper); border-radius: var(--radius); padding: 10px; box-shadow: 0 14px 34px rgba(40, 30, 20, .24); }
   .nav.open ul { display: flex; }
   .nav li a { padding: 13px 18px; }
 }
+@media (max-width: 359px) { .nav { gap: 6px; padding-inline: 10px 8px; } .brand { gap: 5px; font-size: 1.05rem; } .brand img { width: 32px; height: 32px; } .nav-toggle { padding-inline: 12px; } }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 10px 26px; border: 0; border-radius: 999px; background: var(--marigold); box-shadow: 0 5px 0 var(--marigold-deep), 0 12px 22px rgba(40, 30, 20, .16); font: 800 1.12rem/1.1 var(--font-display); text-decoration: none; transition: transform .12s, box-shadow .12s; }
 .btn:hover { transform: translateY(-2px); box-shadow: 0 7px 0 var(--marigold-deep), 0 16px 26px rgba(40, 30, 20, .18); }
